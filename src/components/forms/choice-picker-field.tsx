@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -51,11 +53,13 @@ export function ChoicePickerField({
   placeholder = "请选择",
   disabled,
 }: ChoicePickerFieldProps) {
+  // 命令式关闭：单选选中后收起菜单（受控 open 在 Base UI Popover 焦点恢复时会反复触发 onOpenChange，不可靠）
+  const actionsRef = React.useRef<PopoverPrimitive.Root.Actions | null>(null);
   const triggerLabel = getTriggerLabel(mode, options, value, placeholder);
   const selectedValues = Array.isArray(value) ? value : [];
 
   return (
-    <Popover>
+    <Popover actionsRef={actionsRef}>
       <PopoverTrigger
         render={<Button type="button" variant="outline" className="w-full justify-between" disabled={disabled} />}
       >
@@ -71,7 +75,10 @@ export function ChoicePickerField({
                   type="button"
                   variant={value === option.value ? "default" : "ghost"}
                   className="justify-start"
-                  onClick={() => onChange(option.value)}
+                  onClick={() => {
+                    onChange(option.value);
+                    actionsRef.current?.close();
+                  }}
                 >
                   {option.label}
                 </Button>

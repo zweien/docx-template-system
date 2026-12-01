@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.2](https://github.com/zweien/docx-template-system/compare/v0.11.1...v0.11.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* 单选勾选下拉菜单选中后自动收起 ([e768ee9](https://github.com/zweien/docx-template-system/commit/e768ee9ddea6e014eb3d37da7517f0b21ba3010c))
+* 勾选项支持纯文本行内多选项自动拆分打钩 ([8745b00](https://github.com/zweien/docx-template-system/commit/8745b00cab9f1cfec4400af69afa7818ab954a29))
+
 ## [0.11.1](https://github.com/zweien/docx-template-system/compare/v0.11.0...v0.11.1) (2026-07-15)
 
 

@@ -19,8 +19,48 @@
 
 ## 界面预览
 
+> 以下截图均为演示环境实拍，展示数据全部为虚构脱敏数据。
+
+**工作台** — 待办、最近使用、团队动态与统计一览
+
 <p align="center">
-  <img src="docs/screenshots/workspace.png" alt="工作台" width="720" />
+  <img src="docs/screenshots/workspace.png" alt="工作台" width="800" />
+</p>
+
+**模板库** — 模板上传、发布与版本管理
+
+<p align="center">
+  <img src="docs/screenshots/templates.png" alt="模板库" width="800" />
+</p>
+
+**动态表单** — 按占位符自动生成，支持明细表格块
+
+<p align="center">
+  <img src="docs/screenshots/form-fill.png" alt="动态表单" width="800" />
+</p>
+
+**文档在线预览** — 模板、生成文档均可在线预览
+
+<p align="center">
+  <img src="docs/screenshots/doc-preview.png" alt="文档在线预览" width="800" />
+</p>
+
+**数据表 · 网格视图** — 类 Airtable 的结构化数据管理
+
+<p align="center">
+  <img src="docs/screenshots/data-grid.png" alt="数据表网格视图" width="800" />
+</p>
+
+**数据表 · 看板视图** — 按单选字段分组拖拽
+
+<p align="center">
+  <img src="docs/screenshots/data-kanban.png" alt="数据表看板视图" width="800" />
+</p>
+
+**报告撰写** — BlockNote 富文本编辑、章节管理与 AI 写作
+
+<p align="center">
+  <img src="docs/screenshots/report-editor.png" alt="报告撰写" width="800" />
 </p>
 
 ## 功能特性

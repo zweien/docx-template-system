@@ -138,6 +138,18 @@ def process_choice_blocks_in_paragraphs(paragraphs, form_data):
                 break
 
             label = option_match.group(2)
+
+            # 行内多选项：一段内「□ 男 □ 女」按 □ 拆开分别打钩
+            sub_labels = [s.strip() for s in re.split(r"[□☐☑]", label) if s.strip()]
+            if len(sub_labels) >= 2:
+                rebuilt = "  ".join(
+                    ("☑ " if sl in selected_values else "☐ ") + sl
+                    for sl in sub_labels
+                )
+                replace_paragraph_text(paragraphs[index], rebuilt)
+                index += 1
+                continue
+
             marker = "☑" if label in selected_values else "☐"
             replace_paragraph_text(paragraphs[index], f"{marker} {label}")
             index += 1

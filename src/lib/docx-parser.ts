@@ -259,6 +259,24 @@ export async function parseStructuredPlaceholders(filePath: string): Promise<Par
         break;
       }
 
+      // 行内多选项：一段内「□ 男 □ 女」拆成多个独立选项
+      const inlineLabels = optionMatch[2]
+        .split(/[□☐☑]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (inlineLabels.length >= 2) {
+        for (const label of inlineLabels) {
+          options.push({
+            value: label,
+            label,
+            paragraphIndex: cursor,
+            markerText: optionMatch[1],
+          });
+        }
+        cursor++;
+        continue;
+      }
+
       options.push({
         value: optionMatch[2],
         label: optionMatch[2],

@@ -114,8 +114,8 @@ export default async function AboutPage() {
                   <span className="text-sm font-[510] text-foreground">v{entry.version}</span>
                   <span className="text-xs text-muted-foreground">{entry.date}</span>
                 </div>
-                {entry.sections.map((sec) => (
-                  <div key={sec.title} className="mb-1.5">
+                {entry.sections.map((sec, secIdx) => (
+                  <div key={`${sec.title}-${secIdx}`} className="mb-1.5">
                     <p className="mb-0.5 text-xs font-[510] text-muted-foreground">
                       {sec.title === "Features" ? "新功能" : sec.title === "Bug Fixes" ? "问题修复" : sec.title}
                     </p>

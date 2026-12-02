@@ -24,6 +24,7 @@ import {
 import { Breadcrumbs, PageHeader, ContentCard } from "@/components/shared";
 import { TemplateAttachments } from "@/components/templates/template-attachments";
 import { DeleteTemplateButton } from "./delete-button";
+import { ArchiveTemplateButton, UnarchiveTemplateButton } from "./archive-buttons";
 import { TemplateDownloadButton } from "./download-button";
 import { DataTableLinkWrapper } from "@/components/template/data-table-link-wrapper";
 import { VersionHistoryDialogWrapper } from "./version-history-wrapper";
@@ -133,6 +134,13 @@ export default async function TemplateDetailPage({
             {/* DOWNLOAD 型发布入口（不走 wizard，需在详情页发布） */}
             {isAdmin && isDownload && template.status === "DRAFT" && (
               <PublishTemplateButton templateId={template.id} />
+            )}
+            {/* 归档 / 取消归档：已发布可归档下架，已归档可沿用原发布版本恢复 */}
+            {isAdmin && template.status === "PUBLISHED" && (
+              <ArchiveTemplateButton templateId={template.id} />
+            )}
+            {isAdmin && template.status === "ARCHIVED" && (
+              <UnarchiveTemplateButton templateId={template.id} />
             )}
             {template.status === "PUBLISHED" && !isDownload && (
               <>

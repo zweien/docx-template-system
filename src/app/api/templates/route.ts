@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined,
       status: searchParams.get("status") ?? undefined,
+      deliveryMode: searchParams.get("deliveryMode") ?? undefined,
+      search: searchParams.get("search") ?? undefined,
     });
 
     const result = await templateService.listTemplates(query);

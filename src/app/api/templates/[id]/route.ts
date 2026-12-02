@@ -175,7 +175,7 @@ export async function PUT(
   }
 }
 
-// ── DELETE /api/templates/[id] ──
+// ── DELETE /api/templates/[id]?confirm=1 ──
 
 export async function DELETE(
   request: NextRequest,
@@ -190,10 +190,27 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const result = await templateService.deleteTemplate(id);
+  const confirmed = request.nextUrl.searchParams.get("confirm") === "1";
+
+  // 删除前统计关联数据：未确认时随 409 一并返回，已确认时写入审计日志
+  const impactResult = await templateService.getTemplateDeletionImpact(id);
+  const impact = impactResult.success ? impactResult.data : null;
+
+  const result = await templateService.deleteTemplate(id, { confirmed });
 
   if (!result.success) {
-    const status = result.error.code === "NOT_FOUND" ? 404 : 400;
+    if (result.error.code === "CONFIRM_REQUIRED") {
+      return NextResponse.json(
+        { error: result.error, impact },
+        { status: 409 }
+      );
+    }
+    const status =
+      result.error.code === "NOT_FOUND"
+        ? 404
+        : result.error.code === "TEMPLATE_PUBLISHED"
+          ? 409
+          : 400;
     return NextResponse.json({ error: result.error }, { status });
   }
 
@@ -204,6 +221,7 @@ export async function DELETE(
     action: "TEMPLATE_DELETE",
     targetType: "Template",
     targetId: id,
+    detail: impact ? { records: impact.records, drafts: impact.drafts } : undefined,
     ipAddress: getClientIp(request),
     userAgent: getUserAgent(request),
   });

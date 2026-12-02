@@ -57,6 +57,105 @@ function mapPlaceholderItem(row: {
   };
 }
 
+// ── 重新解析按键名合并 ──
+
+/** 解析结果中的一个占位符条目（不含 templateId） */
+export interface ParsedPlaceholderEntry {
+  key: string;
+  label: string;
+  inputType: "TEXT" | "TABLE" | "CHOICE_SINGLE" | "CHOICE_MULTI";
+  required: boolean;
+  sortOrder: number;
+  columns?: { key: string; label: string }[];
+  choiceConfig?: ChoicePlaceholderConfig;
+}
+
+/** 合并输入用的已有占位符行 */
+export interface ExistingPlaceholderRow {
+  id: string;
+  key: string;
+  inputType: string;
+  sortOrder: number;
+  columns?: unknown;
+  choiceConfig?: unknown;
+}
+
+export interface PlaceholderMergePlan {
+  /** 已不存在于解析结果的占位符 ID，需删除 */
+  deleteIds: string[];
+  /** 键名已存在的占位符：仅更新结构字段（配置保留） */
+  updates: Array<{
+    id: string;
+    data: {
+      inputType: string;
+      columns: { key: string; label: string }[] | null;
+      choiceConfig: ChoicePlaceholderConfig | null;
+    };
+  }>;
+  /** 新键名：按解析默认值创建，sortOrder 接在现有最大值之后 */
+  creates: ParsedPlaceholderEntry[];
+}
+
+/**
+ * 纯函数：计算重新解析后占位符的合并计划（按键名）。
+ * - 已有键：保留人工配置（标签、必填、默认值、排序、备注、数据源），
+ *   结构字段跟随新解析结果（inputType、明细表列、选项配置）。
+ * - 消失的键删除，新增的键创建。
+ */
+export function planPlaceholderMerge(
+  parsed: ParsedPlaceholderEntry[],
+  existing: ExistingPlaceholderRow[]
+): PlaceholderMergePlan {
+  const existingByKey = new Map(existing.map((row) => [row.key, row]));
+  const parsedKeys = new Set(parsed.map((entry) => entry.key));
+
+  const deleteIds = existing
+    .filter((row) => !parsedKeys.has(row.key))
+    .map((row) => row.id);
+
+  // 新键的 sortOrder 接在现有最大值之后，保持解析顺序
+  let nextSortOrder = existing.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1;
+
+  const updates: PlaceholderMergePlan["updates"] = [];
+  const creates: ParsedPlaceholderEntry[] = [];
+
+  for (const entry of parsed) {
+    const current = existingByKey.get(entry.key);
+    if (!current) {
+      creates.push({ ...entry, sortOrder: nextSortOrder++ });
+      continue;
+    }
+
+    const data: PlaceholderMergePlan["updates"][number]["data"] = {
+      inputType: entry.inputType,
+      columns: null,
+      choiceConfig: null,
+    };
+    if (entry.inputType === "TABLE") {
+      // 列定义跟随新文档：仍存在的列保留原标签，新列以键名为标签，消失的列删除
+      const previousColumns = Array.isArray(current.columns)
+        ? (current.columns as { key: string; label: string }[])
+        : [];
+      const labelByColumnKey = new Map(
+        previousColumns.map((col) => [col.key, col.label])
+      );
+      data.columns = (entry.columns ?? []).map((col) => ({
+        key: col.key,
+        label: labelByColumnKey.get(col.key) ?? col.label,
+      }));
+    } else if (
+      entry.inputType === "CHOICE_SINGLE" ||
+      entry.inputType === "CHOICE_MULTI"
+    ) {
+      // 选项配置整体替换为最新解析结果
+      data.choiceConfig = entry.choiceConfig ?? null;
+    }
+    updates.push({ id: current.id, data });
+  }
+
+  return { deleteIds, updates, creates };
+}
+
 // ── Public API ──
 
 export interface ExcelPlaceholderRow {
@@ -194,16 +293,45 @@ export async function parsePlaceholders(
       sortOrder++;
     }
 
-    // Replace all existing placeholders with freshly parsed ones
-    await db.placeholder.deleteMany({ where: { templateId } });
-
-    await db.placeholder.createMany({
-      data: placeholderData.map((item) => ({
-        ...item,
-        columns: toJsonValue(item.columns),
-        choiceConfig: toJsonValue(item.choiceConfig),
-      })),
+    // 按键名合并：保留已有占位符的人工配置，只同步结构字段；消失的键删除，新键创建
+    const existingPlaceholders = await db.placeholder.findMany({
+      where: { templateId },
     });
+
+    const plan = planPlaceholderMerge(placeholderData, existingPlaceholders);
+
+    if (plan.deleteIds.length > 0) {
+      await db.placeholder.deleteMany({
+        where: { id: { in: plan.deleteIds } },
+      });
+    }
+
+    for (const update of plan.updates) {
+      await db.placeholder.update({
+        where: { id: update.id },
+        data: {
+          inputType: update.data
+            .inputType as "TEXT" | "TABLE" | "CHOICE_SINGLE" | "CHOICE_MULTI",
+          columns: toJsonValue(update.data.columns),
+          choiceConfig: toJsonValue(update.data.choiceConfig),
+        },
+      });
+    }
+
+    if (plan.creates.length > 0) {
+      await db.placeholder.createMany({
+        data: plan.creates.map((item) => ({
+          key: item.key,
+          label: item.label,
+          inputType: item.inputType,
+          required: item.required,
+          sortOrder: item.sortOrder,
+          templateId,
+          columns: toJsonValue(item.columns),
+          choiceConfig: toJsonValue(item.choiceConfig),
+        })),
+      });
+    }
 
     // Retrieve the created placeholders to return full objects
     const placeholders = await db.placeholder.findMany({

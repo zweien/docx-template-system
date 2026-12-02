@@ -15,6 +15,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+interface DeletionImpact {
+  records: number;
+  drafts: number;
+  versions: number;
+  status: string;
+}
+
 export function DeleteTemplateButton({
   templateId,
   templateName,
@@ -24,12 +31,36 @@ export function DeleteTemplateButton({
 }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [impact, setImpact] = useState<DeletionImpact | null>(null);
   const router = useRouter();
+
+  // 打开确认弹窗时先查询删除影响，让管理员知道会一并删除多少数据
+  const handleOpenChange = async (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      setImpact(null);
+      try {
+        const res = await fetch(`/api/templates/${templateId}/deletion-impact`);
+        if (res.ok) {
+          const data = await res.json();
+          setImpact(data.data as DeletionImpact);
+        }
+      } catch {
+        // 统计失败时退回通用提示，删除仍由服务端兜底拦截
+      }
+    }
+  };
+
+  const impactParts: string[] = [];
+  if (impact) {
+    if (impact.records > 0) impactParts.push(`${impact.records} 条生成记录`);
+    if (impact.drafts > 0) impactParts.push(`${impact.drafts} 份草稿`);
+  }
 
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const res = await fetch(`/api/templates/${templateId}`, {
+      const res = await fetch(`/api/templates/${templateId}?confirm=1`, {
         method: "DELETE",
       });
 
@@ -40,7 +71,11 @@ export function DeleteTemplateButton({
         router.refresh();
       } else {
         const data = await res.json().catch(() => null);
-        toast.error(data?.error?.message || "删除失败");
+        if (data?.error?.code === "TEMPLATE_PUBLISHED") {
+          toast.error(data?.error?.message || "已发布的模板需先归档才能删除");
+        } else {
+          toast.error(data?.error?.message || "删除失败");
+        }
       }
     } catch {
       toast.error("删除失败，请重试");
@@ -50,7 +85,7 @@ export function DeleteTemplateButton({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <Button variant="destructive" size="sm">
@@ -63,7 +98,11 @@ export function DeleteTemplateButton({
         <DialogHeader>
           <DialogTitle>确认删除</DialogTitle>
           <DialogDescription>
-            确定要删除模板「{templateName}」吗？此操作不可撤销，所有关联的占位符、草稿和生成记录将被永久删除。
+            {impact === null
+              ? `确定要删除模板「${templateName}」吗？正在统计关联的生成记录与草稿…`
+              : impactParts.length > 0
+                ? `确定删除模板「${templateName}」？将同时删除 ${impactParts.join("、")}，此操作不可撤销。`
+                : `确定删除模板「${templateName}」？该模板没有关联的生成记录或草稿，此操作不可撤销。`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

@@ -80,6 +80,7 @@ export async function listTemplates(filters: {
   categoryId?: string;
   tagIds?: string[];
   search?: string;
+  deliveryMode?: string;
 }): Promise<ServiceResult<{
   items: TemplateListItem[];
   total: number;
@@ -94,8 +95,15 @@ export async function listTemplates(filters: {
     if (filters.categoryId) {
       where.categoryId = filters.categoryId;
     }
+    if (filters.deliveryMode) {
+      where.deliveryMode = filters.deliveryMode;
+    }
     if (filters.search) {
-      where.name = { contains: filters.search, mode: "insensitive" };
+      // 搜索同时匹配名称与简介（不区分大小写）
+      where.OR = [
+        { name: { contains: filters.search, mode: "insensitive" } },
+        { description: { contains: filters.search, mode: "insensitive" } },
+      ];
     }
     if (filters.tagIds && filters.tagIds.length > 0) {
       where.tags = { some: { tagId: { in: filters.tagIds } } };
@@ -361,7 +369,10 @@ export async function updateTemplate(
   }
 }
 
-export async function deleteTemplate(id: string): Promise<ServiceResult<null>> {
+export async function deleteTemplate(
+  id: string,
+  options?: { confirmed?: boolean }
+): Promise<ServiceResult<null>> {
   try {
     const template = await db.template.findUnique({ where: { id } });
 
@@ -369,6 +380,33 @@ export async function deleteTemplate(id: string): Promise<ServiceResult<null>> {
       return {
         success: false,
         error: { code: "NOT_FOUND", message: "模板不存在" },
+      };
+    }
+
+    // 已发布的模板需先归档才能删除
+    if (template.status === "PUBLISHED") {
+      return {
+        success: false,
+        error: { code: "TEMPLATE_PUBLISHED", message: "已发布的模板需先归档才能删除" },
+      };
+    }
+
+    // 删除前必须确认，并告知会一并移除多少生成记录与填表草稿
+    if (options?.confirmed !== true) {
+      const impact = await getTemplateDeletionImpact(id);
+      if (!impact.success) {
+        return { success: false, error: impact.error };
+      }
+      const parts: string[] = [];
+      if (impact.data.records > 0) parts.push(`${impact.data.records} 条生成记录`);
+      if (impact.data.drafts > 0) parts.push(`${impact.data.drafts} 份草稿`);
+      const message =
+        parts.length > 0
+          ? `删除将同时移除 ${parts.join("、")}，请确认后重试`
+          : "该模板没有关联的生成记录或草稿，请确认后重试";
+      return {
+        success: false,
+        error: { code: "CONFIRM_REQUIRED", message },
       };
     }
 
@@ -384,6 +422,124 @@ export async function deleteTemplate(id: string): Promise<ServiceResult<null>> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "删除模板失败";
     return { success: false, error: { code: "DELETE_FAILED", message } };
+  }
+}
+
+export interface TemplateDeletionImpact {
+  records: number;
+  drafts: number;
+  versions: number;
+  status: string;
+}
+
+/** 删除模板将一并移除的关联数据统计（生成记录、填表草稿、模板版本） */
+export async function getTemplateDeletionImpact(
+  id: string
+): Promise<ServiceResult<TemplateDeletionImpact>> {
+  try {
+    const template = await db.template.findUnique({
+      where: { id },
+      select: { status: true, _count: { select: { records: true, drafts: true, versions: true } } },
+    });
+
+    if (!template) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: "模板不存在" },
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        records: template._count.records,
+        drafts: template._count.drafts,
+        versions: template._count.versions,
+        status: template.status,
+      },
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "获取模板删除影响失败";
+    return { success: false, error: { code: "GET_FAILED", message } };
+  }
+}
+
+// ── 归档 / 取消归档 ──
+
+/** 归档：把已发布的模板下架（对填表人不可见、不能生成，历史生成记录保留） */
+export async function archiveTemplate(id: string): Promise<ServiceResult<TemplateListItem>> {
+  try {
+    const template = await db.template.findUnique({ where: { id } });
+
+    if (!template) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: "模板不存在" },
+      };
+    }
+
+    if (template.status !== "PUBLISHED") {
+      return {
+        success: false,
+        error: { code: "INVALID_STATUS", message: "只有已发布的模板可以归档" },
+      };
+    }
+
+    const updated = await db.template.update({
+      where: { id },
+      data: { status: "ARCHIVED" },
+      include: {
+        category: { select: { name: true } },
+        tags: { include: { tag: { select: { id: true, name: true } } } },
+      },
+    });
+
+    return { success: true, data: mapTemplateToListItem(updated) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "归档模板失败";
+    return { success: false, error: { code: "UPDATE_FAILED", message } };
+  }
+}
+
+/** 取消归档：已归档的模板沿用原发布版本恢复为已发布 */
+export async function unarchiveTemplate(id: string): Promise<ServiceResult<TemplateListItem>> {
+  try {
+    const template = await db.template.findUnique({ where: { id } });
+
+    if (!template) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: "模板不存在" },
+      };
+    }
+
+    if (template.status !== "ARCHIVED") {
+      return {
+        success: false,
+        error: { code: "INVALID_STATUS", message: "只有已归档的模板可以取消归档" },
+      };
+    }
+
+    if (!template.currentVersionId) {
+      return {
+        success: false,
+        error: { code: "INVALID_STATUS", message: "该模板没有可恢复的发布版本" },
+      };
+    }
+
+    const updated = await db.template.update({
+      where: { id },
+      data: { status: "PUBLISHED" },
+      include: {
+        category: { select: { name: true } },
+        tags: { include: { tag: { select: { id: true, name: true } } } },
+      },
+    });
+
+    return { success: true, data: mapTemplateToListItem(updated) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "取消归档模板失败";
+    return { success: false, error: { code: "UPDATE_FAILED", message } };
   }
 }
 

@@ -8,5 +8,6 @@ export default {
   "master-data": "主数据管理",
   "ai-assistant": "AI 智能助手",
   "automation": "自动化引擎",
+  "open-api": "开放接口",
   "desktop": "桌面应用"
 }

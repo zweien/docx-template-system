@@ -156,7 +156,15 @@
 - **审计日志** — 记录所有关键操作，覆盖模板管理、文档生成、数据表操作、用户管理、报告系统（模板/草稿/导出/协作）等
 - **用户管理** — 管理员/普通用户角色，邮箱身份映射
 - **AI 配置** — 集中管理全局 AI 模型与编辑器 AI 操作模板
-- **系统设置** — 对话建议配置、数据表自动备份、API Token 管理、MCP 服务器管理
+- **系统设置** — 对话建议配置、数据表自动备份、MCP 服务器管理
+
+### 开放接口与 Agent 技能
+
+- **开放接口** — 以 API Token 鉴权的 `/api/v1`：搜索模板、读取模板说明书、校验表单数据、生成文档、管理模板。令牌代表持有人，能做的事不超过持有人在界面上能做的；机器可读的接口说明见系统地址下的 `/api/v1/openapi.json`
+- **严格校验** — 生成前校验必填项、可选项和明细表的列，返回字段级错误；界面填表、开放接口、站内智能助手共用同一条生成链路
+- **Agent 技能** — 随系统提供两个自包含的技能，内网可用：`docx-generate`（让 Coding Agent 选模板、出文件）和 `docx-templatize`（把 Word 改造成模板，上传并发布）
+- **个人设置** — 每位用户在「个人设置」里管理自己的 API Token
+- **模板治理** — 归档即下架，已发布的模板需先归档才能删除；重新解析占位符时按键名保留已有配置
 
 ## 技术栈
 
@@ -207,6 +215,9 @@ SMTP_SECURE="false"
 SMTP_USER="bot@example.com"
 SMTP_PASS="smtp-password"
 SMTP_FROM="DOCX Template System <bot@example.com>"
+# 开放接口的 API Token 所需的 AES-256 密钥（64 位十六进制），不配置则无法创建 Token
+# 生成：node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+API_TOKEN_ENCRYPTION_KEY="64 位十六进制字符串"
 ```
 
 关键说明：
@@ -535,6 +546,8 @@ report-engine/
 - [开发运行说明](./docs/development.md)
 - [故障排查](./docs/troubleshooting.md)
 - [桌面应用说明](./apps/desktop/README.md)
+- [开放接口使用指南](https://zweien.github.io/docx-template-system/guide/open-api)（令牌、校验规则、接口一览与 Agent 技能）
+- 架构决策记录见 `docs/adr/`，领域词汇表见根目录 `CONTEXT.md`
 
 ## 认证边界
 

@@ -1,0 +1,145 @@
+# 开放接口
+
+开放接口让外部程序（例如 Coding Agent、集成脚本）通过 HTTP 调用本系统：选用模板、生成文档、管理模板。
+
+完整的机器可读说明见系统地址下的 `/api/v1/openapi.json`（OpenAPI 格式，不需要令牌）。
+
+## 获取 API Token
+
+1. 点击右上角头像，进入 **个人设置**
+2. 在 **API Token** 中新建一个，填写名称并选择权限
+3. 复制生成的令牌，它只以 `idrl_` 开头显示一次（之后可在同一页面再次查看）
+
+<Callout type="warning">
+**部署前提**：创建 Token 需要配置环境变量 `API_TOKEN_ENCRYPTION_KEY`，否则会提示“未配置或无效”。详见[环境变量](/deploy/env-vars)。
+</Callout>
+
+令牌代表你本人：**能做的事不超过你在界面上能做的**。
+
+| 令牌类型 | 能做什么 |
+|------|------|
+| 只读 | 查询模板、下载模板文件与参考附件 |
+| 读写 | 只读的全部 + 生成文档、查看自己的生成记录 |
+| 管理员的读写令牌 | 另可管理模板：新建、配置、发布、替换文件、归档、删除 |
+
+## 调用方式
+
+所有接口都以 `/api/v1` 开头，请求头带上令牌：
+
+```bash
+curl -H "Authorization: Bearer idrl_你的令牌" \
+  "http://你的系统地址/api/v1/templates?search=请假"
+```
+
+- 成功：`{ "data": … }`，列表另带分页信息 `page`
+- 失败：`{ "error": { "code": "…", "message": "…", "details": [ … ] } }`，`details` 是字段级的错误明细
+
+<Callout>
+**中文请求体**：在 Windows 命令行里直接写中文容易遇到编码问题。建议把 JSON 存成 UTF-8 文件，再用 `--data-binary @文件名` 发送。
+</Callout>
+
+## 生成一份文档
+
+```bash
+# 1. 找模板：按名称或简介搜索
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$BASE/api/v1/templates?search=请假"
+
+# 2. 看说明书：有哪些字段、哪些必填、单选能选什么
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$BASE/api/v1/templates/模板ID"
+
+# 3. （可选）先自查表单数据，不生成文档
+curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -X POST "$BASE/api/v1/templates/模板ID/validate" --data-binary @表单.json
+
+# 4. 生成：响应就是 docx 文件
+curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -X POST "$BASE/api/v1/templates/模板ID/generate" --data-binary @表单.json \
+  -o 请假申请单.docx -D headers.txt
+```
+
+`表单.json` 的写法：键是占位符的键名，值按类型填写。
+
+```json
+{
+  "formData": {
+    "请假人": "张三",
+    "所属部门": "办公室",
+    "请假天数": 2,
+    "请假类型": "年假",
+    "技能": ["Java", "Go"],
+    "采购明细": [{ "品名": "打印机", "数量": "2" }]
+  },
+  "customSuffix": "张三"
+}
+```
+
+| 占位符类型 | 取值 |
+|------|------|
+| 单行文本、多行文本 | 字符串（数字会自动转成文本） |
+| 单选 | 一个选项的文字，例如 `"年假"` |
+| 多选 | 选项文字的数组 |
+| 明细表 | 对象数组，每个对象的键是列名 |
+
+**校验是严格的**：必填项缺失、出现模板里没有的键、单选或多选的取值不在选项内，都会返回 400 和字段级明细，不会留下生成记录。可选项不填按空值处理，成品里不会残留 `{{ }}`。
+
+生成成功后：
+
+- 响应体是 docx 文件
+- 响应头 `X-Record-Id` 是生成记录编号，可用 `GET /api/v1/records/{id}/download` 重新下载
+- 这条记录会出现在你的「生成记录」页里，审计日志会注明是通过哪个 Token 生成的
+
+## 模板说明书
+
+`GET /api/v1/templates/{id}` 返回选用并填写这份模板所需的全部信息：
+
+- 简介、分类、标签、当前版本
+- 每个占位符的键名、标签、类型、是否必填、默认值、备注
+- 单选和多选的全部可选项
+- 明细表的列
+- 模板作者写的 AI 填充提示词
+- 参考附件清单（成功案例、说明文件）
+- `warnings`：配置上会让调用方踩坑的地方，例如“是单选但没有配置可选项”
+
+## 接口一览
+
+| 用途 | 方法与路径 |
+|------|------|
+| 列出模板（搜索、筛选、分页） | `GET /api/v1/templates` |
+| 新建模板 | `POST /api/v1/templates` |
+| 模板说明书 | `GET /api/v1/templates/{id}` |
+| 修改基本信息 | `PATCH /api/v1/templates/{id}` |
+| 替换工作稿文件 | `PUT /api/v1/templates/{id}` |
+| 删除模板（需先归档，需确认） | `DELETE /api/v1/templates/{id}?confirm=1` |
+| 下载模板文件 | `GET /api/v1/templates/{id}/file` |
+| 只校验不生成 | `POST /api/v1/templates/{id}/validate` |
+| 生成文档 | `POST /api/v1/templates/{id}/generate` |
+| 重新解析占位符 | `POST /api/v1/templates/{id}/parse` |
+| 保存占位符配置 | `PUT /api/v1/templates/{id}/placeholders` |
+| 发布 | `POST /api/v1/templates/{id}/publish` |
+| 归档 / 取消归档 | `POST /api/v1/templates/{id}/archive`、`…/unarchive` |
+| 参考附件 | `GET`、`POST /api/v1/templates/{id}/attachments`，`DELETE …/attachments/{attachmentId}`，下载 `GET …/attachments/{attachmentId}/file` |
+| 模板截图 | `POST`、`DELETE /api/v1/templates/{id}/screenshot` |
+| 文件下载型的文件 | `GET`、`POST /api/v1/templates/{id}/files`，`GET`、`DELETE …/files/{fileName}` |
+| 分类 | `GET`、`POST /api/v1/categories` |
+| 标签 | `GET`、`POST /api/v1/tags` |
+| 生成记录 | `GET /api/v1/records`、`GET /api/v1/records/{id}`、`GET /api/v1/records/{id}/download` |
+| 数据表 | `GET /api/v1/data-tables` 及其下的记录读写（仅管理员） |
+
+## 模板规则
+
+- **替换文件后需重新发布**：替换工作稿后模板回到未发布状态，重新发布前大家用的仍是原版本。占位符按键名合并，已有的配置会保留。
+- **归档即下架**：归档后的模板对填表人不可见、不能生成，历史生成记录保留。取消归档后恢复为已发布。
+- **删除需两步**：已发布的模板必须先归档才能删除。删除接口不带 `confirm=1` 时不会执行，而是返回将被连带删除的生成记录数和草稿数，确认后带上再调用。
+
+## 让 Coding Agent 来调用
+
+随系统提供两个 Agent 技能，各自是一个自包含的压缩包，带进内网后交给 Coding Agent 即可：
+
+| 技能 | 用途 |
+|------|------|
+| `docx-generate` | 对 Agent 说“帮我出一份请假单”：Agent 自动找模板、读说明书、填写、校验、生成并保存到本地 |
+| `docx-templatize` | 把一份 Word 文档改造成模板，改造完成后上传、配置；发布前会征求你的确认 |
+
+技能通过环境变量 `IDRL_API_URL`（系统地址）和 `IDRL_API_TOKEN`（令牌）连接系统。

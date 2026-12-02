@@ -57,6 +57,15 @@
 | `SMTP_PASS` | SMTP 密码 |
 | `SMTP_FROM` | 发件人地址，如 `系统 <bot@example.com>` |
 
+## 加密密钥
+
+两者都是 64 位十六进制的 AES-256 密钥，生成方式：`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`。部署后请妥善保管，更换密钥会使已加密存储的数据无法解密。
+
+| 变量 | 说明 |
+|------|------|
+| `API_TOKEN_ENCRYPTION_KEY` | 开放接口的 API Token 所需。**不配置则无法创建 Token**（「个人设置 → API Token」会报错） |
+| `MODEL_CONFIG_ENCRYPTION_KEY` | 智能助手的模型 API Key 加密存储所需（使用自定义模型配置时需要） |
+
 ## 关键说明
 
 - `AUTHENTIK_ISSUER` 必须指向 Authentik 中对应应用的 issuer，如 `http://127.0.0.1:9000/application/o/docx-template-system`

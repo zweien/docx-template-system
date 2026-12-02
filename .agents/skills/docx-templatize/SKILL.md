@@ -74,8 +74,9 @@ python scripts/templatize.py 工作副本.docx delete-paragraph --paragraphs 6 7
 python scripts/templatize.py 工作副本.docx choice --after-paragraph 8 \
     --key 支付方式 --mode single --options 现金 转账 支票 --in-place
 
-# 行内勾选项：把用户写的「□ 男 □ 女」一行多选项转成系统识别的符号格式
-# （纯文本行内和 Word 默认插入的符号都不被系统识别，必须用本命令转换）
+# 行内勾选项：「□ 男 □ 女」在系统 v0.11.2+ 已原生支持（自动拆分打钩），无需转换；
+# 仅当内网系统为旧版本（≤v0.11.1），或原文档用的是 Word 默认插入的 Wingdings 符号（F0A3，
+# 系统不识别）时，才需要本命令转换成合法符号格式
 python scripts/templatize.py 工作副本.docx inline-choice --paragraph 6 --key 性别 --mode single --in-place
 
 # 报告模板章节（四段式：flag/标题/SUBDOC/endif 一次插全）

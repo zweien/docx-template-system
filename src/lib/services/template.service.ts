@@ -295,12 +295,29 @@ export async function updateTemplate(
     categoryId?: string | null;
     tagIds?: string[];
     fillAssistPrompt?: string | null;
+    // FILL 型替换模板文件：新文件内容与原始文件名
+    fileBuffer?: Buffer;
+    originalFileName?: string;
   }
 ): Promise<ServiceResult<TemplateListItem>> {
   try {
     const updateData: Record<string, unknown> = {};
     if (data.name !== undefined) updateData.name = data.name;
     if (data.description !== undefined) updateData.description = data.description;
+
+    // 替换模板文件：保存新文件并更新引用（预览/下载/解析跟随新文件）。
+    // 状态回到 DRAFT：currentVersion 仍指向旧版本，需重新发布后生成才会使用新文件。
+    if (data.fileBuffer && data.originalFileName) {
+      const template = await db.template.findUnique({ where: { id }, select: { deliveryMode: true } });
+      if (template?.deliveryMode === "FILL") {
+        const fileMeta = await saveTemplateDraft(id, data.fileBuffer, data.originalFileName);
+        updateData.fileName = fileMeta.fileName;
+        updateData.filePath = fileMeta.filePath;
+        updateData.fileSize = data.fileBuffer.length;
+        updateData.originalFileName = data.originalFileName;
+        updateData.status = "DRAFT";
+      }
+    }
     // P2: 处理关联字段
     if (data.dataTableId !== undefined) updateData.dataTableId = data.dataTableId;
     if (data.fieldMapping !== undefined) {

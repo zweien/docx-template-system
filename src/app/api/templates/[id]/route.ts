@@ -47,7 +47,35 @@ export async function PUT(
   const { id } = await params;
 
   try {
-    const body = await request.json();
+    // 兼容 JSON 与 FormData：FormData 携带可选的新模板文件（FILL 型替换文件）
+    let body: Record<string, unknown>;
+    let fileBuffer: Buffer | undefined;
+    let originalName: string | undefined;
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      if (file && typeof file !== "string") {
+        fileBuffer = Buffer.from(await file.arrayBuffer());
+        originalName = file.name;
+      }
+      const str = (key: string) => {
+        const v = formData.get(key);
+        return typeof v === "string" && v !== "" ? v : undefined;
+      };
+      body = {
+        name: str("name"),
+        description: str("description"),
+        categoryId: str("categoryId") ?? null,
+        tagIds: str("tagIds") ? str("tagIds")!.split(",").filter(Boolean) : undefined,
+        fillAssistPrompt: str("fillAssistPrompt") ?? null,
+        dataTableId: str("dataTableId") ?? null,
+        fieldMapping: str("fieldMapping") ? JSON.parse(str("fieldMapping")!) : undefined,
+        status: str("status"),
+      };
+    } else {
+      body = await request.json();
+    }
     const parsed = updateTemplateSchema.parse(body);
 
     // Handle status change separately
@@ -70,6 +98,8 @@ export async function PUT(
       categoryId?: string | null;
       tagIds?: string[];
       fillAssistPrompt?: string | null;
+      fileBuffer?: Buffer;
+      originalFileName?: string;
     } = {};
 
     if (parsed.name !== undefined) updateData.name = parsed.name;
@@ -80,6 +110,10 @@ export async function PUT(
     if (parsed.categoryId !== undefined) updateData.categoryId = parsed.categoryId;
     if (parsed.tagIds !== undefined) updateData.tagIds = parsed.tagIds;
     if (parsed.fillAssistPrompt !== undefined) updateData.fillAssistPrompt = parsed.fillAssistPrompt;
+    if (fileBuffer && originalName) {
+      updateData.fileBuffer = fileBuffer;
+      updateData.originalFileName = originalName;
+    }
 
     // Only call updateTemplate if there's something to update
     if (Object.keys(updateData).length > 0) {

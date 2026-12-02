@@ -284,19 +284,27 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
     setSubmitting(true);
     try {
       if (isEditMode && workingTemplateId) {
-        // Edit mode: update template
-        const formData = new FormData();
-        formData.append("name", name);
-        formData.append("description", description);
-
-        // Check if PUT supports FormData or JSON
-        // Current PUT expects JSON, so we use JSON for name/description
-        // File replacement would need a separate endpoint or FormData support
-        const res = await fetch(`/api/templates/${workingTemplateId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, description, categoryId, tagIds }),
-        });
+        // Edit mode: update template（上传了新文件时用 FormData 一并替换，否则 JSON）
+        const hasNewFile = !!file && !isDownload;
+        let res: Response;
+        if (hasNewFile) {
+          const formData = new FormData();
+          formData.append("name", name);
+          formData.append("description", description);
+          formData.append("categoryId", categoryId || "");
+          formData.append("tagIds", tagIds.join(","));
+          formData.append("file", file!);
+          res = await fetch(`/api/templates/${workingTemplateId}`, {
+            method: "PUT",
+            body: formData,
+          });
+        } else {
+          res = await fetch(`/api/templates/${workingTemplateId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, description, categoryId, tagIds }),
+          });
+        }
 
         if (!res.ok) {
           const data = await res.json().catch(() => null);
@@ -325,7 +333,11 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
           });
         }
 
-        toast.success("模板信息已更新");
+        if (hasNewFile) {
+          toast.success("模板文件已替换，请重新发布后生效");
+        } else {
+          toast.success("模板信息已更新");
+        }
       } else {
         // Create mode: upload new template
         if (!file) {

@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.5](https://github.com/zweien/docx-template-system/compare/v0.11.4...v0.11.5) (2026-12-02)
+
+
+### Features
+
+* 单选勾选支持清除选择；占位符备注支持多行与 Markdown 展示 ([f9cb7d5](https://github.com/zweien/docx-template-system/commit/f9cb7d52e951215e1cdaea51b8043276aa0f3128))
+* 开放接口扩展（模板管理/生成/记录/模板文件/附件/分类/标签）+ OpenAPI 说明与令牌审计 ([a54e7c6](https://github.com/zweien/docx-template-system/commit/a54e7c65a84c82d81c9a8daf2dd561caa490ea2f))
+* 模板分类选择支持搜索过滤与即时新建 ([996b869](https://github.com/zweien/docx-template-system/commit/996b8690055472f29f818ca2726114a523209cbb))
+* 模板归档/取消归档与删除保护（已发布需先归档、删除前告知影响）；重新解析占位符按键名合并保留配置 ([fe7dc3f](https://github.com/zweien/docx-template-system/commit/fe7dc3f380630af493eb0344063fae7f39e0436c))
+* 模板支持参考附件（成功案例/PDF 展示，在线预览） ([88ef364](https://github.com/zweien/docx-template-system/commit/88ef364be62af1d9b3891a7ea6014f0cc8a65d5d))
+* 统一文档生成链路（严格校验+字段级错误+生成审计，界面与站内助手接入，普通用户令牌可生成） ([9337e4b](https://github.com/zweien/docx-template-system/commit/9337e4b797c30d5e1bdb4968d3f9a680ab8bc92e))
+* 占位符备注改为弹窗编辑器（多行 Markdown + 实时预览） ([a862614](https://github.com/zweien/docx-template-system/commit/a862614389ce5dd0de1db896a42b43ec0805a9de))
+* Agent 技能——新增 docx-generate 生成技能，docx-templatize 支持上传/配置/发布，npm run pack:skills 打包 ([eac727e](https://github.com/zweien/docx-template-system/commit/eac727e7126b9b091d75955687190bd423e7f481))
+* API Token 管理迁至「个人设置」页（头像菜单进入，所有登录用户可用） ([760eb10](https://github.com/zweien/docx-template-system/commit/760eb10298135ab44396461801d56c7e8eb8c1da))
+
+
+### Bug Fixes
+
+* 更新日志区块分组标题重复时的 React key 冲突 ([c55802f](https://github.com/zweien/docx-template-system/commit/c55802f819c2ea1cda3a2b8e8311d982d5aca23c))
+* 界面版本号改为运行时读取 package.json ([b7d6821](https://github.com/zweien/docx-template-system/commit/b7d68217fa61e720fbd8818ace5d575b5dcdfbb9))
+
 ## [0.11.4](https://github.com/zweien/docx-template-system/compare/v0.11.3...v0.11.4) (2026-12-02)
 
 

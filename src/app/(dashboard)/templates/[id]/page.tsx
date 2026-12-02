@@ -22,6 +22,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { Breadcrumbs, PageHeader, ContentCard } from "@/components/shared";
+import { TemplateAttachments } from "@/components/templates/template-attachments";
 import { DeleteTemplateButton } from "./delete-button";
 import { TemplateDownloadButton } from "./download-button";
 import { DataTableLinkWrapper } from "@/components/template/data-table-link-wrapper";
@@ -200,6 +201,10 @@ export default async function TemplateDetailPage({
             <span className="text-sm font-medium">创建者</span>
           </div>
           <p className="text-sm font-medium text-foreground">{template.createdBy.name}</p>
+        </ContentCard>
+
+        <ContentCard className="md:col-span-2 lg:col-span-4">
+          <TemplateAttachments templateId={template.id} isAdmin={isAdmin} />
         </ContentCard>
 
         <ContentCard>

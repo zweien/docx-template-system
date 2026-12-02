@@ -40,6 +40,7 @@ model User {
   drafts        Draft[]
   records       Record[]
   templates     Template[]
+  templateAttachmentUploads TemplateAttachment[] @relation("TemplateAttachmentUploads")
   dataTables    DataTable[]
   dataRecords   DataRecord[]
   updatedDataRecords DataRecord[]  @relation("UpdatedByUser")
@@ -211,8 +212,27 @@ model Template {
   currentVersionId String?  @unique
   currentVersion   TemplateVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id])
   versions         TemplateVersion[] @relation("TemplateVersions")
+  // 参考附件（成功案例、PDF 展示等，供填表人在线预览参考）
+  refAttachments   TemplateAttachment[]
   @@index([status, createdAt(sort: Desc)])
   @@index([categoryId])
+}
+
+model TemplateAttachment {
+  id               String    @id @default(cuid())
+  templateId       String
+  template         Template  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  fileName         String    // 存储文件名
+  originalFileName String    // 原始文件名（展示用）
+  mimeType         String
+  fileSize         Int
+  filePath         String
+  uploadedById     String?
+  uploadedBy       User?     @relation("TemplateAttachmentUploads", fields: [uploadedById], references: [id], onDelete: SetNull)
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+
+  @@index([templateId])
 }
 
 enum PlaceholderType {
@@ -849,6 +869,8 @@ enum AuditAction {
   TEMPLATE_UPDATE
   TEMPLATE_DELETE
   TEMPLATE_PUBLISH
+  TEMPLATE_ATTACHMENT_UPLOAD
+  TEMPLATE_ATTACHMENT_DELETE
   DOCUMENT_GENERATE
   BATCH_GENERATE
   DATA_TABLE_CREATE

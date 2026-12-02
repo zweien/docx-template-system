@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { DynamicForm } from "@/components/forms/dynamic-form";
 import { ScreenshotViewer } from "@/components/templates/screenshot-viewer";
+import { TemplateAttachments } from "@/components/templates/template-attachments";
 import { PageHeader, ContentCard, Breadcrumbs } from "@/components/shared";
 
 export default async function FillPage({
@@ -53,6 +54,9 @@ export default async function FillPage({
           <ScreenshotViewer src={template.screenshot} alt={template.name} />
         </div>
       )}
+
+      {/* 参考附件（只读）：成功案例 / PDF 说明，填表时可预览参考 */}
+      <TemplateAttachments templateId={id} compact />
 
       <ContentCard>
         <DynamicForm

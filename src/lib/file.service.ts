@@ -263,6 +263,20 @@ export async function saveCollectionTaskAttachment(
   });
 }
 
+/** 模板参考附件（成功案例、PDF 展示等）：uploads/templates/{templateId}/attachments/{attachmentId}.{ext} */
+export async function saveTemplateRefAttachment(
+  buffer: Buffer,
+  originalName: string,
+  templateId: string,
+  attachmentId: string
+): Promise<FilePathMeta> {
+  const dir = join(process.cwd(), UPLOAD_DIR, "templates", templateId, "attachments");
+  const ext = originalName.split(".").pop() || "bin";
+  return saveFileToDirectory(buffer, dir, `templates/${templateId}/attachments`, attachmentId, {
+    extension: ext,
+  });
+}
+
 export async function saveCollectionSubmissionFile(
   buffer: Buffer,
   originalName: string,

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.3](https://github.com/zweien/docx-template-system/compare/v0.11.2...v0.11.3) (2026-12-02)
+
+
+### Features
+
+* 勾选项支持勾选框在后的写法（男 □） ([67dfda8](https://github.com/zweien/docx-template-system/commit/67dfda8e4df079645c61d04260183c8e15bdf12e))
+
 ## [0.11.2](https://github.com/zweien/docx-template-system/compare/v0.11.1...v0.11.2) (2026-12-01)
 
 

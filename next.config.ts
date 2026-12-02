@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
   },
+  outputFileTracingIncludes: {
+    // 关于页运行时读取 CHANGELOG.md，需将其打入 standalone 产物
+    "/about": ["./CHANGELOG.md"],
+  },
   allowedDevOrigins: getLocalIPs(),
 };
 

@@ -1,11 +1,62 @@
+import { readFile } from "fs/promises";
+import path from "path";
 import { auth } from "@/lib/auth";
 import { AppLogo } from "@/components/layout/app-logo";
 import { ContentCard } from "@/components/shared";
 import { ExternalLink } from "lucide-react";
 
+interface ChangelogEntry {
+  version: string;
+  date: string;
+  sections: Array<{ title: string; items: string[] }>;
+}
+
+/** 解析 CHANGELOG.md（commit-and-tag-version 格式）为版本列表。 */
+function parseChangelog(md: string): ChangelogEntry[] {
+  const entries: ChangelogEntry[] = [];
+  // 去掉 markdown 链接，保留文本：[xxx](url) → xxx
+  const plain = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+
+  let current: ChangelogEntry | null = null;
+  let section: { title: string; items: string[] } | null = null;
+  for (const rawLine of md.split("\n")) {
+    const line = rawLine.trimEnd();
+    const versionMatch = line.match(/^## \[([^\]]+)\].*?(\d{4}-\d{2}-\d{2})/);
+    if (versionMatch) {
+      current = { version: versionMatch[1], date: versionMatch[2], sections: [] };
+      entries.push(current);
+      section = null;
+      continue;
+    }
+    if (!current) continue;
+    const sectionMatch = line.match(/^### (.+)$/);
+    if (sectionMatch) {
+      section = { title: sectionMatch[1], items: [] };
+      current.sections.push(section);
+      continue;
+    }
+    const itemMatch = line.match(/^\* (.+)$/);
+    if (itemMatch && section) {
+      section.items.push(plain(itemMatch[1]));
+    }
+  }
+  return entries;
+}
+
+async function loadChangelog(): Promise<ChangelogEntry[]> {
+  try {
+    const md = await readFile(path.join(process.cwd(), "CHANGELOG.md"), "utf-8");
+    return parseChangelog(md);
+  } catch {
+    // standalone 部署未包含 CHANGELOG.md 时优雅隐藏
+    return [];
+  }
+}
+
 export default async function AboutPage() {
   await auth();
   const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown";
+  const changelog = await loadChangelog();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -52,6 +103,37 @@ export default async function AboutPage() {
         <h2 className="text-base font-[510] tracking-tight mb-4">开发团队</h2>
         <p className="text-sm text-muted-foreground">IDRL</p>
       </ContentCard>
+
+      {changelog.length > 0 && (
+        <ContentCard>
+          <h2 className="text-base font-[510] tracking-tight mb-4">更新日志</h2>
+          <div className="max-h-96 space-y-5 overflow-y-auto pr-2">
+            {changelog.map((entry) => (
+              <div key={entry.version} className="border-l-2 border-border pl-4">
+                <div className="mb-1.5 flex items-baseline gap-2">
+                  <span className="text-sm font-[510] text-foreground">v{entry.version}</span>
+                  <span className="text-xs text-muted-foreground">{entry.date}</span>
+                </div>
+                {entry.sections.map((sec) => (
+                  <div key={sec.title} className="mb-1.5">
+                    <p className="mb-0.5 text-xs font-[510] text-muted-foreground">
+                      {sec.title === "Features" ? "新功能" : sec.title === "Bug Fixes" ? "问题修复" : sec.title}
+                    </p>
+                    <ul className="space-y-1 text-sm text-muted-foreground">
+                      {sec.items.map((item, idx) => (
+                        <li key={idx} className="flex gap-2">
+                          <span className="text-border">·</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </ContentCard>
+      )}
 
       <ContentCard>
         <h2 className="text-base font-[510] tracking-tight mb-4">相关链接</h2>

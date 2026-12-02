@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { AppLogo } from "@/components/layout/app-logo";
 import { ContentCard } from "@/components/shared";
 import { ExternalLink } from "lucide-react";
+import { getAppVersion } from "@/lib/app-version";
 
 interface ChangelogEntry {
   version: string;
@@ -55,7 +56,7 @@ async function loadChangelog(): Promise<ChangelogEntry[]> {
 
 export default async function AboutPage() {
   await auth();
-  const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown";
+  const version = await getAppVersion();
   const changelog = await loadChangelog();
 
   return (

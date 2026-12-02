@@ -27,6 +27,7 @@ interface LoginClientProps {
   users: DevUser[];
   callbackUrl: string;
   dingtalkEnabled: boolean;
+  version?: string;
 }
 
 const devBypassAuth = process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === "true";
@@ -70,7 +71,7 @@ function DingTalkLoginButton() {
   );
 }
 
-function DevLoginForm({ users, callbackUrl, dingtalkEnabled }: LoginClientProps) {
+function DevLoginForm({ users, callbackUrl, dingtalkEnabled, version }: LoginClientProps) {
   const [loggingInEmail, setLoggingInEmail] = useState<string | null>(null);
 
   async function handleLogin(email: string) {
@@ -159,7 +160,7 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled }: LoginClientProps)
 
         <p className="mt-4 text-center text-xs text-[#62666d]">
           ⚠️ 开发绕过模式（DEV_BYPASS_AUTH=true）· v
-          {process.env.NEXT_PUBLIC_APP_VERSION}
+          {version ?? process.env.NEXT_PUBLIC_APP_VERSION}
         </p>
       </CardContent>
     </Card>
@@ -169,9 +170,11 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled }: LoginClientProps)
 function AuthentikLoginForm({
   callbackUrl,
   dingtalkEnabled,
+  version,
 }: {
   callbackUrl: string;
   dingtalkEnabled: boolean;
+  version?: string;
 }) {
   const [isLoading, setIsLoading] = useState(false);
 
@@ -228,7 +231,7 @@ function AuthentikLoginForm({
           )}
         </div>
         <p className="mt-4 text-center text-xs text-[#62666d]">
-          v{process.env.NEXT_PUBLIC_APP_VERSION}
+          v{version ?? process.env.NEXT_PUBLIC_APP_VERSION}
         </p>
       </CardContent>
     </Card>
@@ -243,6 +246,7 @@ export function LoginClient(props: LoginClientProps) {
     <AuthentikLoginForm
       callbackUrl={props.callbackUrl}
       dingtalkEnabled={props.dingtalkEnabled}
+      version={props.version}
     />
   );
 }

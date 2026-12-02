@@ -57,7 +57,7 @@ function SidebarNavLink({ collapsed, item, pathname }: SidebarNavLinkProps) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ version }: { version?: string }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { collapsed, toggleCollapsed } = useNavigationState();
@@ -167,7 +167,7 @@ export function Sidebar() {
 
       <div className="shrink-0 px-3 py-2">
         <div className="text-xs text-text-dim">
-          {!collapsed ? "IDRL填表系统 " : ""}v{process.env.NEXT_PUBLIC_APP_VERSION}
+          {!collapsed ? "IDRL填表系统 " : ""}v{version ?? process.env.NEXT_PUBLIC_APP_VERSION}
         </div>
         {footerItems.length > 0 && (
           <div className="mt-1 space-y-1">

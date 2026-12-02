@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { Role } from "@/generated/prisma/enums";
 import { LoginClient } from "./login-client";
+import { getAppVersion } from "@/lib/app-version";
 
 interface DevUser {
   id: string;
@@ -15,6 +16,7 @@ export default async function LoginPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const { callbackUrl } = await searchParams;
+  const version = await getAppVersion();
 
   // 开发模式：查询所有有密码的本地用户
   const users: DevUser[] =
@@ -44,6 +46,7 @@ export default async function LoginPage({
         users={users}
         callbackUrl={callbackUrl || "/"}
         dingtalkEnabled={dingtalkEnabled}
+        version={version}
       />
     </div>
   );

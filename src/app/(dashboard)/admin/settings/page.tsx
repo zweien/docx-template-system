@@ -1,6 +1,5 @@
 import { SuggestionManager } from "@/components/agent2/suggestion-manager";
 import { BackupConfig } from "@/components/settings/backup-config";
-import { ApiTokensTab } from "@/components/settings/api-tokens-tab";
 import { PageHeader, ContentCard, Breadcrumbs } from "@/components/shared";
 
 export default function AdminSettingsPage() {
@@ -23,10 +22,6 @@ export default function AdminSettingsPage() {
             配置数据表自动备份，将所有数据表导出为 JSON 文件保存到服务器。
           </p>
           <BackupConfig />
-        </ContentCard>
-
-        <ContentCard>
-          <ApiTokensTab />
         </ContentCard>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { CommandPalette } from "@/components/layout/command-palette";
 
 const routeTitleOverrides: Record<string, string> = {
   "/ai-agent2": "智能助手",
+  "/settings": "个人设置",
   "/templates/new": "上传模板",
 };
 

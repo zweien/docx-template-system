@@ -11,6 +11,7 @@ type DialogProps = {
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
 
 vi.mock("@/components/layout/mobile-nav", () => ({
@@ -23,6 +24,10 @@ vi.mock("@/components/layout/theme-toggle", () => ({
 
 vi.mock("@/components/layout/notification-bell", () => ({
   NotificationBell: () => <div data-testid="notification-bell">notification-bell</div>,
+}));
+
+vi.mock("@/components/layout/user-nav", () => ({
+  UserNav: () => <div data-testid="user-nav">user-nav</div>,
 }));
 
 vi.mock("@/components/data/global-search-dialog", () => ({
@@ -109,5 +114,13 @@ describe("Header", () => {
     render(<Header />);
 
     expect(screen.getByRole("heading", { level: 1, name: "上传模板" })).toBeInTheDocument();
+  });
+
+  it("个人设置页应显示覆盖标题", () => {
+    mockUsePathname.mockReturnValue("/settings");
+
+    render(<Header />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "个人设置" })).toBeInTheDocument();
   });
 });

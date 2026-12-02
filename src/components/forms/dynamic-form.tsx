@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Save, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SimpleMarkdown } from "@/components/shared";
 import { DataPickerDialog } from "./data-picker-dialog";
 import { DynamicTableField } from "./dynamic-table-field";
 import { ChoicePickerField } from "./choice-picker-field";
@@ -284,7 +285,7 @@ export function DynamicForm({
                   )}
                 </Label>
                 {ph.description && (
-                  <p className="text-xs text-muted-foreground">{ph.description}</p>
+                  <SimpleMarkdown source={ph.description} className="text-xs text-muted-foreground" />
                 )}
                 {ph.inputType === "TABLE" ? (
                   <DynamicTableField

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, ScanSearch, Upload, Settings2 } from "lucide-react";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
@@ -464,9 +465,9 @@ export const PlaceholderConfigTable = forwardRef<PlaceholderConfigTableHandle, {
                     />
                   </TableCell>
 
-                  {/* Description - editable with inline save */}
+                  {/* Description - editable with inline save（多行，支持 Markdown） */}
                   <TableCell>
-                    <Input
+                    <Textarea
                       value={row.description ?? ""}
                       onChange={(e) =>
                         updateRow(index, "description", e.target.value)
@@ -480,17 +481,9 @@ export const PlaceholderConfigTable = forwardRef<PlaceholderConfigTableHandle, {
                           }).catch(() => {});
                         }
                       }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && row.id) {
-                          fetch(`/api/placeholders/${row.id}`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ description: row.description || null }),
-                          }).catch(() => {});
-                        }
-                      }}
-                      placeholder="备注说明"
-                      className="h-7 text-sm"
+                      placeholder={"备注说明，支持 Markdown：\n- 列表项\n**加粗** `代码`"}
+                      className="min-h-[56px] w-[240px] text-sm"
+                      rows={2}
                     />
                   </TableCell>
 

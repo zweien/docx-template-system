@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -108,6 +109,21 @@ export function ChoicePickerField({
               </label>
             );
           })}
+
+          {mode === "single" && typeof value === "string" && value && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="justify-start text-muted-foreground"
+              onClick={() => {
+                onChange("");
+                actionsRef.current?.close();
+              }}
+            >
+              <X className="h-4 w-4" />
+              清除选择
+            </Button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

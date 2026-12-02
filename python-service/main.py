@@ -379,7 +379,8 @@ async def generate_document(request: GenerateRequest):
     choice_data: dict[str, str | list[str]] = {}
     table_data: dict[str, list[dict[str, str]]] = {}
     for key, value in request.form_data.items():
-        if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+        # 空列表也按表格块处理（清空明细时移除标记行，而不是残留 {{#块}} 文本）
+        if isinstance(value, list) and all(isinstance(item, dict) for item in value):
             table_data[key] = value
         elif isinstance(value, list):
             choice_data[key] = [str(item) for item in value]

@@ -1,12 +1,14 @@
-// 打包 Agent 技能：.agents/skills/<name> → <name>-skill.zip（仓库根目录，不入库）。
+// 打包 Agent 技能：.agents/skills/<name> → public/skills/<name>-skill.zip。
+// 输出入库（public 下随镜像部署），供「个人设置」页直接下载；
 // 两个技能各自自包含，共用的 idrl_api.py 必须保持一致，这里先校验再打包。
-import { createReadStream, createWriteStream, existsSync, readdirSync, statSync } from "fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, statSync } from "fs";
 import { readFile, rm } from "fs/promises";
 import { join, relative } from "path";
 import JSZip from "jszip";
 
 const ROOT = process.cwd();
 const SKILLS_DIR = join(ROOT, ".agents", "skills");
+const OUT_DIR = join(ROOT, "public", "skills");
 const SHARED = "scripts/idrl_api.py";
 
 async function walk(dir) {
@@ -28,7 +30,8 @@ async function pack(name) {
     const arcname = relative(dir, file).split("\\").join("/");
     zip.file(arcname, createReadStream(file));
   }
-  const out = join(ROOT, `${name}-skill.zip`);
+  if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
+  const out = join(OUT_DIR, `${name}-skill.zip`);
   await rm(out, { force: true });
   await new Promise((resolve, reject) =>
     zip
@@ -37,7 +40,7 @@ async function pack(name) {
       .on("finish", resolve)
       .on("error", reject)
   );
-  console.log(`${name}-skill.zip  (${files.length} 个文件)`);
+  console.log(`public/skills/${name}-skill.zip  (${files.length} 个文件)`);
 }
 
 async function main() {

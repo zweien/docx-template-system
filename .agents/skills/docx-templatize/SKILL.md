@@ -1,6 +1,6 @@
 ---
 name: docx-templatize
-description: 把 Word 文档（.docx）改造成 docx-template-system 可用的模板并本地验证语法：添加 {{ 占位符 }}、动态表格块 {{#块名}}、报告章节 {%p if %} 标记。当用户要在离线/内网环境把现有文档"模板化"、"做成模板"、"加占位符"、"改成周报/申请单/报告模板"，或拿到一份 Word 想让系统能按模板填表生成时使用——即使用户只说"把这个文件做成模板"。不适用于在系统网页上配置模板参数（那不需要本技能）。
+description: 把 Word 文档（.docx）改造成 docx-template-system 可用的模板并本地验证语法：添加 {{ 占位符 }}、动态表格块 {{#块名}}、报告章节 {%p if %} 标记。当用户要在离线/内网环境把现有文档"模板化"、"做成模板"、"加占位符"、"改成周报/申请单/报告模板"，或拿到一份 Word 想让系统能按模板填表生成时使用——即使用户只说"把这个文件做成模板"。改造验证通过后，若已配置系统地址与管理员 API Token，还能直接上传、配置，并在征得用户确认后发布。
 ---
 
 # DOCX 模板化改造
@@ -118,11 +118,56 @@ python scripts/validate_template.py 工作副本.docx --type report   # 报告�
 | 任务清单 | 明细表，列：任务/负责人/期限 | 明细表 |
 ```
 
-上传路径提醒：FILL → 模板库 → 新建模板（填表生成型）；报告 → 报告中心 → 报告模板；上传后 FILL 型需在详情页配置占位符（标签/必填/输入类型）再发布。
+## 第 6 步：上传到系统（可选）
+
+改造并验证通过后，如果用户想把模板直接放进系统，并且已经设置了 `IDRL_API_URL`（系统地址）和 `IDRL_API_TOKEN`（必须是**管理员的读写令牌**，普通用户的令牌不能管理模板），就用 `scripts/idrl_api.py` 完成。没有这两个环境变量就跳过本步，回到手动上传：FILL → 模板库 → 新建模板（填表生成型）；报告 → 报告中心 → 报告模板。
+
+```bash
+# 1. 查重：是否已有同名模板
+python scripts/idrl_api.py templates --status DRAFT --search 模板名
+#    已发布的不加 --status 也能搜到；草稿和归档的只有管理员能搜
+
+# 2a. 新建（填表生成型必须带 docx；创建后自动解析占位符并打印模板说明书）
+python scripts/idrl_api.py upload --file 改造后.docx --name "会议纪要" \
+    --description "部门例会、专题会议纪要" --category <分类ID> --tag <标签ID>
+#    分类、标签的 ID 用 python scripts/idrl_api.py categories / tags 查
+
+# 2b. 已有同名模板、要出新版本：替换工作稿（占位符按键名合并，已有配置保留）
+python scripts/idrl_api.py replace <模板ID> --file 改造后.docx
+
+# 3. 配置占位符（按键名，只写要改的字段）
+python scripts/idrl_api.py configure <模板ID> --data 配置.json
+
+# 4. 发布（见下面的规则）
+python scripts/idrl_api.py publish <模板ID>
+```
+
+`配置.json` 是一个数组，由第 2 步与用户确认过的字段清单生成：
+
+```json
+[
+  { "key": "会议名称", "required": true, "description": "填写正式会议名称" },
+  { "key": "召开日期", "required": true },
+  { "key": "任务清单", "inputType": "TABLE" }
+]
+```
+
+可改的字段：`label`、`inputType`（TEXT / TEXTAREA / TABLE / CHOICE_SINGLE / CHOICE_MULTI）、`required`、`defaultValue`、`description`、`sortOrder`。没提到的占位符保持原样。
+
+两条必须遵守的规则：
+
+- **同名模板已存在时先问用户**：是给现有模板出新版本，还是另建一个。不要擅自覆盖。
+- **发布前必须征得用户确认**：发布后全员立刻可用。把模板名和字段配置清单给用户看，用户明确同意后再执行 `publish`。用户没有说要发布，就停在未发布状态，并告知之后可以在系统里手动发布，或再让你执行 `publish`。
+
+补充：
+
+- 替换工作稿会让已发布的模板回到未发布状态；重新发布前大家用的仍是原版本，所以迭代是安全的。
+- 想先看效果再发布：未发布的模板对管理员令牌也能校验和生成，可以按 `docx-generate` 技能的流程试填一份。
 
 ## 环境要求
 
-- Python 3.8+（脚本仅用标准库 zipfile/re/argparse，无第三方依赖，离线可用）
+- Python 3.8+（脚本仅用标准库 zipfile/re/argparse/urllib，无第三方依赖，离线可用）
+- 第 6 步需要系统能被本机访问，并已设置环境变量 `IDRL_API_URL` 与 `IDRL_API_TOKEN`
 - 若本机恰好运行着 docx-template-system 开发环境，可以额外把模板上传实测一遍解析；没有也不影响交付（validate 已覆盖解析规则）
 
 ## 失败排查

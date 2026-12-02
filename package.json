@@ -13,6 +13,7 @@
     "release": "commit-and-tag-version",
     "release:minor": "commit-and-tag-version --release-as minor",
     "release:major": "commit-and-tag-version --release-as major",
+    "pack:skills": "node scripts/pack-agent-skills.mjs",
     "dev:collab": "node y-websocket-server/server.cjs",
     "postinstall": "patch-package"
   },

@@ -17,6 +17,35 @@ export async function listCategories(): Promise<ServiceResult<unknown[]>> {
   }
 }
 
+/** 开放接口用：分类列表，templateCount 只统计已发布的模板 */
+export async function listCategoriesWithPublishedCount(): Promise<ServiceResult<
+  Array<{ id: string; name: string; sortOrder: number; templateCount: number }>
+>> {
+  try {
+    const [categories, counts] = await Promise.all([
+      db.category.findMany({ orderBy: { sortOrder: "asc" } }),
+      db.template.groupBy({
+        by: ["categoryId"],
+        where: { status: "PUBLISHED" },
+        _count: { _all: true },
+      }),
+    ]);
+    const countByCategoryId = new Map(counts.map((c) => [c.categoryId, c._count._all]));
+    return {
+      success: true,
+      data: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        sortOrder: c.sortOrder,
+        templateCount: countByCategoryId.get(c.id) ?? 0,
+      })),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "获取分类列表失败";
+    return { success: false, error: { code: "LIST_FAILED", message } };
+  }
+}
+
 export async function createCategory(data: { name: string; sortOrder: number }): Promise<ServiceResult<unknown>> {
   try {
     const category = await db.category.create({ data });

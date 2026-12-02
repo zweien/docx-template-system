@@ -19,6 +19,34 @@ export async function listTags(): Promise<ServiceResult<
   }
 }
 
+/** 开放接口用：标签列表，templateCount 只统计已发布的模板 */
+export async function listTagsWithPublishedCount(): Promise<ServiceResult<
+  Array<{ id: string; name: string; templateCount: number }>
+>> {
+  try {
+    const [tags, counts] = await Promise.all([
+      db.tag.findMany({ orderBy: { name: "asc" } }),
+      db.tagOnTemplate.groupBy({
+        by: ["tagId"],
+        where: { template: { status: "PUBLISHED" } },
+        _count: { _all: true },
+      }),
+    ]);
+    const countByTagId = new Map(counts.map((c) => [c.tagId, c._count._all]));
+    return {
+      success: true,
+      data: tags.map((t) => ({
+        id: t.id,
+        name: t.name,
+        templateCount: countByTagId.get(t.id) ?? 0,
+      })),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "获取标签列表失败";
+    return { success: false, error: { code: "LIST_FAILED", message } };
+  }
+}
+
 export async function createTag(data: { name: string }): Promise<ServiceResult<{ id: string; name: string }>> {
   try {
     const tag = await db.tag.create({ data });

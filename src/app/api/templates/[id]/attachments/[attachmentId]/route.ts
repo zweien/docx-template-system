@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { deleteFile } from "@/lib/file.service";
+import * as attachmentsService from "@/lib/services/template-attachments.service";
 import { logAudit } from "@/lib/services/audit-log.service";
 import { getClientIp, getUserAgent } from "@/lib/request-utils";
 
@@ -20,16 +19,10 @@ export async function DELETE(
   }
   const { id, attachmentId } = await params;
 
-  const attachment = await db.templateAttachment.findUnique({
-    where: { id: attachmentId },
-    select: { filePath: true, originalFileName: true, template: { select: { id: true, name: true } } },
-  });
-  if (!attachment || attachment.template.id !== id) {
-    return NextResponse.json({ error: { code: "NOT_FOUND", message: "附件不存在" } }, { status: 404 });
+  const result = await attachmentsService.deleteTemplateAttachment(id, attachmentId);
+  if (!result.success) {
+    return NextResponse.json({ error: result.error }, { status: 404 });
   }
-
-  await db.templateAttachment.delete({ where: { id: attachmentId } });
-  await deleteFile(attachment.filePath).catch(() => {});
 
   await logAudit({
     userId: session.user.id,
@@ -38,7 +31,7 @@ export async function DELETE(
     action: "TEMPLATE_ATTACHMENT_DELETE",
     targetType: "Template",
     targetId: id,
-    targetName: attachment.template.name,
+    targetName: result.data.templateName,
     ipAddress: getClientIp(request),
     userAgent: getUserAgent(request),
   });

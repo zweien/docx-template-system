@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { saveTemplateRefAttachment } from "@/lib/file.service";
+import * as attachmentsService from "@/lib/services/template-attachments.service";
 import { logAudit } from "@/lib/services/audit-log.service";
 import { getClientIp, getUserAgent } from "@/lib/request-utils";
 
@@ -17,25 +15,14 @@ export async function GET(
     return NextResponse.json({ error: { code: "UNAUTHORIZED", message: "未登录" } }, { status: 401 });
   }
   const { id } = await params;
-  const attachments = await db.templateAttachment.findMany({
-    where: { templateId: id },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    select: {
-      id: true,
-      originalFileName: true,
-      fileName: true,
-      mimeType: true,
-      fileSize: true,
-      createdAt: true,
-      uploadedBy: { select: { name: true } },
-    },
-  });
-  return NextResponse.json({ success: true, data: attachments });
+  const result = await attachmentsService.listTemplateAttachments(id);
+  if (!result.success) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
+  }
+  return NextResponse.json({ success: true, data: result.data });
 }
 
 // ── POST /api/templates/[id]/attachments ── 上传参考附件（仅管理员）
-
-const MAX_REF_ATTACHMENT_SIZE = 50 * 1024 * 1024; // 50MB
 
 export async function POST(
   request: NextRequest,
@@ -50,52 +37,22 @@ export async function POST(
   }
   const { id } = await params;
 
-  const template = await db.template.findUnique({ where: { id }, select: { id: true, name: true } });
-  if (!template) {
-    return NextResponse.json({ error: { code: "NOT_FOUND", message: "模板不存在" } }, { status: 404 });
+  const template = await attachmentsService.getTemplateName(id);
+  if (!template.success) {
+    return NextResponse.json({ error: template.error }, { status: 404 });
   }
 
   try {
     const formData = await request.formData();
     const files = formData.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
-    if (files.length === 0) {
-      return NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "请选择文件" } },
-        { status: 400 }
-      );
-    }
+    const buffers = await Promise.all(
+      files.map(async (f) => ({ name: f.name, mimeType: f.type, buffer: Buffer.from(await f.arrayBuffer()) }))
+    );
+    const result = await attachmentsService.uploadTemplateAttachments(id, session.user.id, buffers);
 
-    const created: Array<{ id: string; originalFileName: string; mimeType: string; fileSize: number }> = [];
-    for (const file of files) {
-      if (file.size > MAX_REF_ATTACHMENT_SIZE) {
-        return NextResponse.json(
-          { error: { code: "VALIDATION_ERROR", message: `文件「${file.name}」超过 50MB 限制` } },
-          { status: 400 }
-        );
-      }
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const attachmentId = randomUUID();
-      const meta = await saveTemplateRefAttachment(buffer, file.name, id, attachmentId);
-      const count = await db.templateAttachment.count({ where: { templateId: id } });
-      const record = await db.templateAttachment.create({
-        data: {
-          id: attachmentId,
-          templateId: id,
-          fileName: meta.fileName,
-          originalFileName: file.name,
-          mimeType: file.type || "application/octet-stream",
-          fileSize: buffer.length,
-          filePath: meta.filePath,
-          uploadedById: session.user.id,
-          sortOrder: count,
-        },
-      });
-      created.push({
-        id: record.id,
-        originalFileName: record.originalFileName,
-        mimeType: record.mimeType,
-        fileSize: record.fileSize,
-      });
+    if (!result.success) {
+      const status = result.error.code === "VALIDATION_ERROR" ? 400 : result.error.code === "NOT_FOUND" ? 404 : 500;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
     await logAudit({
@@ -105,12 +62,12 @@ export async function POST(
       action: "TEMPLATE_ATTACHMENT_UPLOAD",
       targetType: "Template",
       targetId: id,
-      targetName: template.name,
+      targetName: template.data.name,
       ipAddress: getClientIp(request),
       userAgent: getUserAgent(request),
     });
 
-    return NextResponse.json({ success: true, data: created }, { status: 201 });
+    return NextResponse.json({ success: true, data: result.data }, { status: 201 });
   } catch {
     return NextResponse.json(
       { error: { code: "INTERNAL_ERROR", message: "上传参考附件失败" } },

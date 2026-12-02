@@ -1,34 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "fs/promises";
-import { basename } from "path";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getTemplateSourceFilePath } from "@/lib/file.service";
+import * as filesService from "@/lib/services/template-files.service";
 
 // ── GET /api/templates/[id]/files/[fileName] ──
 // 下载 DOWNLOAD 型模板 sources/ 下的单个文件。
 // 权限：PUBLISHED 对所有登录用户可见；DRAFT/ARCHIVED 仅管理员可见。
-
-function getMimeType(fileName: string): string {
-  const ext = fileName.split(".").pop()?.toLowerCase();
-  const map: Record<string, string> = {
-    pdf: "application/pdf",
-    doc: "application/msword",
-    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    xls: "application/vnd.ms-excel",
-    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ppt: "application/vnd.ms-powerpoint",
-    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    zip: "application/zip",
-    png: "image/png",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    gif: "image/gif",
-    txt: "text/plain",
-    csv: "text/csv",
-  };
-  return map[ext ?? ""] || "application/octet-stream";
-}
 
 export async function GET(
   request: NextRequest,
@@ -43,19 +19,12 @@ export async function GET(
   }
 
   const { id, fileName } = await params;
-  const template = await db.template.findUnique({
-    where: { id },
-    select: { deliveryMode: true, status: true },
-  });
-
-  if (!template) {
-    return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "模板不存在" } },
-      { status: 404 }
-    );
+  const info = await filesService.getTemplateDeliveryInfo(id);
+  if (!info.success) {
+    return NextResponse.json({ error: info.error }, { status: 404 });
   }
 
-  if (template.deliveryMode !== "DOWNLOAD") {
+  if (info.data.deliveryMode !== "DOWNLOAD") {
     return NextResponse.json(
       { error: { code: "BAD_REQUEST", message: "该模板不是文件下载型" } },
       { status: 400 }
@@ -63,7 +32,7 @@ export async function GET(
   }
 
   // DRAFT/ARCHIVED 仅管理员可见
-  if (template.status !== "PUBLISHED" && session.user.role !== "ADMIN") {
+  if (info.data.status !== "PUBLISHED" && session.user.role !== "ADMIN") {
     return NextResponse.json(
       { error: { code: "FORBIDDEN", message: "无权访问此模板" } },
       { status: 403 }
@@ -71,21 +40,17 @@ export async function GET(
   }
 
   // 防路径穿越：getTemplateSourceFilePath 会校验路径在 sources/ 内
-  const filePath = getTemplateSourceFilePath(id, decodeURIComponent(fileName));
-  if (!filePath) {
-    return NextResponse.json(
-      { error: { code: "FILE_MISSING", message: "文件不存在" } },
-      { status: 404 }
-    );
+  // 路由参数由框架解码，这里不能再解码一次（文件名含 % 时会出错）
+  const result = await filesService.getTemplateFileForDownload(id, fileName);
+  if (!result.success) {
+    return NextResponse.json({ error: result.error }, { status: 404 });
   }
-
-  const buffer = await readFile(filePath);
-  const downloadName = basename(filePath);
+  const { buffer, mimeType, fileName: downloadName } = result.data;
   const inline = request.nextUrl.searchParams.get("inline") === "1";
 
-  return new NextResponse(buffer, {
+  return new NextResponse(new Uint8Array(buffer), {
     headers: {
-      "Content-Type": getMimeType(downloadName),
+      "Content-Type": mimeType,
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(downloadName)}`,
     },
   });

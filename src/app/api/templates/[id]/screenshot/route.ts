@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import * as templateService from "@/lib/services/template.service";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
-import { existsSync } from "fs";
-import { UPLOAD_DIR } from "@/lib/constants/upload";
-
-const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"];
+import * as screenshotService from "@/lib/services/template-screenshot.service";
 
 // ── POST /api/templates/[id]/screenshot ──
 
@@ -35,47 +29,19 @@ export async function POST(
       );
     }
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "仅支持 png, jpg, jpeg, webp, gif 格式" } },
-        { status: 400 }
-      );
-    }
-
-    // 检查模板是否存在
-    const existing = await templateService.getTemplate(id);
-    if (!existing.success) {
-      return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "模板不存在" } },
-        { status: 404 }
-      );
-    }
-
-    // 删除旧截图
-    if (existing.data.screenshot) {
-      await templateService.deleteScreenshot(id);
-    }
-
-    // 保存新截图
     const buffer = Buffer.from(await file.arrayBuffer());
-    const ext = file.name.split(".").pop() || "png";
-    const fileName = `${id}_screenshot_${Date.now()}.${ext}`;
-    const dir = join(process.cwd(), UPLOAD_DIR, "templates");
+    const result = await screenshotService.saveTemplateScreenshot(id, {
+      name: file.name,
+      mimeType: file.type,
+      buffer,
+    });
 
-    if (!existsSync(dir)) await mkdir(dir, { recursive: true });
-
-    const filePath = join(dir, fileName);
-    await writeFile(filePath, buffer);
-
-    const relativePath = `/uploads/templates/${fileName}`;
-
-    // 更新数据库
-    const result = await templateService.updateScreenshot(id, relativePath);
     if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      const status = result.error.code === "NOT_FOUND" ? 404 : 400;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
-    return NextResponse.json({ success: true, data: { path: relativePath } });
+    return NextResponse.json({ success: true, data: { path: result.data.path } });
   } catch (_error) {
     return NextResponse.json(
       { error: { code: "INTERNAL_ERROR", message: "上传截图失败" } },
@@ -99,7 +65,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const result = await templateService.deleteScreenshot(id);
+  const result = await screenshotService.removeTemplateScreenshot(id);
 
   if (!result.success) {
     return NextResponse.json({ error: result.error }, { status: 400 });

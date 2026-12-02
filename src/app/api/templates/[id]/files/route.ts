@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import {
-  saveTemplateSourceFile,
-  deleteTemplateSourceFile,
-  listTemplateSourceFiles,
-  packTemplateBundle,
-} from "@/lib/file.service";
-import { stat } from "fs/promises";
+import * as filesService from "@/lib/services/template-files.service";
 
 // ── GET /api/templates/[id]/files ──
 // 列出 DOWNLOAD 型模板 sources/ 下的文件清单（登录用户均可，PUBLISHED 才对外可见由前端控制）
@@ -25,27 +18,12 @@ export async function GET(
   }
 
   const { id } = await params;
-  const template = await db.template.findUnique({
-    where: { id },
-    select: { deliveryMode: true, status: true },
-  });
-
-  if (!template) {
-    return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "模板不存在" } },
-      { status: 404 }
-    );
+  const result = await filesService.listTemplateFiles(id);
+  if (!result.success) {
+    const status = result.error.code === "NOT_FOUND" ? 404 : result.error.code === "INVALID_MODE" ? 400 : 500;
+    return NextResponse.json({ error: result.error }, { status });
   }
-
-  if (template.deliveryMode !== "DOWNLOAD") {
-    return NextResponse.json(
-      { error: { code: "BAD_REQUEST", message: "该模板不是文件下载型" } },
-      { status: 400 }
-    );
-  }
-
-  const files = await listTemplateSourceFiles(id);
-  return NextResponse.json({ success: true, data: files });
+  return NextResponse.json({ success: true, data: result.data });
 }
 
 // ── POST /api/templates/[id]/files ──
@@ -64,24 +42,6 @@ export async function POST(
   }
 
   const { id } = await params;
-  const template = await db.template.findUnique({
-    where: { id },
-    select: { deliveryMode: true },
-  });
-
-  if (!template) {
-    return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "模板不存在" } },
-      { status: 404 }
-    );
-  }
-
-  if (template.deliveryMode !== "DOWNLOAD") {
-    return NextResponse.json(
-      { error: { code: "BAD_REQUEST", message: "该模板不是文件下载型" } },
-      { status: 400 }
-    );
-  }
 
   try {
     const formData = await request.formData();
@@ -94,23 +54,16 @@ export async function POST(
       );
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const fileMeta = await saveTemplateSourceFile(id, Buffer.from(arrayBuffer), file.name);
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const result = await filesService.addTemplateFile(id, { name: file.name, buffer });
 
-    // 重新打包 bundle.zip
-    const bundle = await packTemplateBundle(id);
-    let bundleSize = 0;
-    if (bundle) {
-      bundleSize = (await stat(bundle.filePath)).size;
-      // 更新 Template 的 filePath 和 fileSize
-      await db.template.update({
-        where: { id },
-        data: { filePath: bundle.filePath, fileSize: bundleSize },
-      });
+    if (!result.success) {
+      const status = result.error.code === "NOT_FOUND" ? 404 : result.error.code === "INVALID_MODE" ? 400 : 500;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
     return NextResponse.json(
-      { success: true, data: { fileName: fileMeta.fileName, bundleSize } },
+      { success: true, data: { fileName: result.data.fileName, bundleSize: result.data.bundleSize } },
       { status: 201 }
     );
   } catch (error) {
@@ -138,24 +91,6 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const template = await db.template.findUnique({
-    where: { id },
-    select: { deliveryMode: true },
-  });
-
-  if (!template) {
-    return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "模板不存在" } },
-      { status: 404 }
-    );
-  }
-
-  if (template.deliveryMode !== "DOWNLOAD") {
-    return NextResponse.json(
-      { error: { code: "BAD_REQUEST", message: "该模板不是文件下载型" } },
-      { status: 400 }
-    );
-  }
 
   try {
     const { fileName } = await request.json();
@@ -166,28 +101,13 @@ export async function DELETE(
       );
     }
 
-    const deleted = await deleteTemplateSourceFile(id, fileName);
-    if (!deleted) {
-      return NextResponse.json(
-        { error: { code: "NOT_FOUND", message: "文件不存在" } },
-        { status: 404 }
-      );
+    const result = await filesService.removeTemplateFile(id, fileName);
+    if (!result.success) {
+      const status = result.error.code === "NOT_FOUND" ? 404 : result.error.code === "INVALID_MODE" ? 400 : 500;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
-    // 重新打包
-    const bundle = await packTemplateBundle(id);
-    let bundleSize = 0;
-    let filePath = null;
-    if (bundle) {
-      bundleSize = (await stat(bundle.filePath)).size;
-      filePath = bundle.filePath;
-    }
-    await db.template.update({
-      where: { id },
-      data: { filePath: filePath ?? undefined, fileSize: bundleSize },
-    });
-
-    return NextResponse.json({ success: true, data: { bundleSize } });
+    return NextResponse.json({ success: true, data: { bundleSize: result.data.bundleSize } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "删除文件失败";
     return NextResponse.json(

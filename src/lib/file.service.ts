@@ -1,5 +1,5 @@
 import { writeFile, mkdir, copyFile, unlink, rm, readdir, stat } from "fs/promises";
-import { join } from "path";
+import { join, relative, resolve, isAbsolute as isAbsolutePath } from "path";
 import { existsSync } from "fs";
 import archiver from "archiver";
 import { createWriteStream } from "fs";
@@ -192,9 +192,10 @@ export function getTemplateSourceFilePath(
   fileName: string
 ): string | null {
   const dir = getTemplateSourcesDir(templateId);
-  const target = join(dir, fileName);
-  // 校验解析后仍在 sources/ 目录内
-  if (!target.startsWith(dir + "/") && target !== dir) return null;
+  const target = resolve(dir, fileName);
+  // 校验解析后仍在 sources/ 目录内。用相对路径判断，兼容 Windows 的反斜杠分隔符
+  const inside = relative(dir, target);
+  if (!inside || inside.startsWith("..") || isAbsolutePath(inside)) return null;
   if (!existsSync(target)) return null;
   return target;
 }

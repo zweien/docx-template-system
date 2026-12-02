@@ -1,81 +1,73 @@
-import { NextRequest } from "next/server";
-import { authenticateApiToken, apiErrorResponse, authErrorStatus, requireWriteAccess } from "@/lib/api-token-auth";
-import { getTemplate } from "@/lib/services/template.service";
-import { createRecord, generateDocument } from "@/lib/services/record.service";
+import { NextRequest, NextResponse } from "next/server";
+import { readFile } from "fs/promises";
+import { existsSync } from "fs";
+import { requireGenerateAccess } from "@/lib/api-token-auth";
+import { ApiError, authApi, readJson, withErrors } from "@/lib/api-v1/shared";
+import { generateFromTemplate } from "@/lib/services/generation.service";
+import { getClientIp, getUserAgent } from "@/lib/request-utils";
+import { v1FormDataSchema } from "@/lib/validators/api-v1";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+// ── POST /api/v1/templates/[id]/generate ──
+// 按模板生成文档，直接返回 docx 字节。
+// 任何读写令牌都可调用（令牌代表持有人，界面上人人可填表生成）。
+// 表单数据先严格校验，不通过时返回 400 与字段级明细，不会留下生成记录。
 
-export async function POST(request: NextRequest, { params }: RouteParams) {
-  const authResult = await authenticateApiToken(request);
-  if (!authResult.success) {
-    return apiErrorResponse(authResult.error.code, authResult.error.message, authErrorStatus(authResult.error.code));
-  }
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  return withErrors(async () => {
+    const user = await authApi(request, requireGenerateAccess);
+    const { id } = await params;
+    const body = v1FormDataSchema.parse(await readJson(request));
 
-  const writeError = requireWriteAccess(authResult.data);
-  if (writeError) return writeError;
+    const result = await generateFromTemplate({
+      userId: user.userId,
+      templateId: id,
+      formData: body.formData,
+      customSuffix: body.customSuffix,
+      audit: {
+        via: "api",
+        tokenName: user.tokenName,
+        ipAddress: getClientIp(request),
+        userAgent: getUserAgent(request),
+      },
+    });
 
-  const { id } = await params;
-
-  // Validate template exists and is published
-  const templateResult = await getTemplate(id);
-  if (!templateResult.success) {
-    if (templateResult.error.code === "NOT_FOUND") {
-      return apiErrorResponse("NOT_FOUND", templateResult.error.message, 404);
+    if (!result.success) {
+      const statusByCode: Record<string, number> = {
+        NOT_FOUND: 404,
+        NOT_FILL_TYPE: 400,
+        VALIDATION_ERROR: 400,
+        TEMPLATE_NOT_PUBLISHED: 409,
+      };
+      throw new ApiError(
+        statusByCode[result.error.code] ?? 500,
+        result.error.code,
+        result.error.message,
+        {
+          ...(result.error.details ? { details: result.error.details } : {}),
+          ...(result.recordId ? { recordId: result.recordId } : {}),
+        }
+      );
     }
-    return apiErrorResponse("INTERNAL_ERROR", templateResult.error.message, 500);
-  }
 
-  const template = templateResult.data;
-  if (template.status !== "PUBLISHED") {
-    return apiErrorResponse("FORBIDDEN", "模板未发布，无法生成文档", 403);
-  }
-
-  // Parse form data
-  let formData: Record<string, string>;
-  try {
-    const body = await request.json();
-    formData = body.formData as Record<string, string>;
-    if (!formData || typeof formData !== "object") {
-      return apiErrorResponse("VALIDATION_ERROR", "formData 字段不能为空", 400);
+    const filePath = result.data.filePath;
+    if (!existsSync(filePath)) {
+      throw new ApiError(500, "FILE_MISSING", "生成的文档不存在");
     }
-  } catch {
-    return apiErrorResponse("VALIDATION_ERROR", "请求体格式错误", 400);
-  }
+    const buffer = await readFile(filePath);
 
-  // Create a record
-  const recordResult = await createRecord(authResult.data.userId, id, formData);
-  if (!recordResult.success) {
-    return apiErrorResponse("INTERNAL_ERROR", recordResult.error.message, 500);
-  }
-
-  // Generate document
-  const generateResult = await generateDocument(recordResult.data.id);
-  if (!generateResult.success) {
-    return apiErrorResponse("INTERNAL_ERROR", generateResult.error.message, 500);
-  }
-
-  // Read the generated file and return as stream
-  const filePath = generateResult.data.filePath;
-  if (!filePath) {
-    return apiErrorResponse("INTERNAL_ERROR", "文档生成失败：文件路径为空", 500);
-  }
-
-  try {
-    const { readFile } = await import("fs/promises");
-    const fileBuffer = await readFile(filePath);
-    const fileName = generateResult.data.fileName || `${template.name}.docx`;
-
-    return new Response(fileBuffer, {
-      status: 200,
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(result.data.fileName)}`,
+        "Content-Length": String(buffer.length),
+        // 生成记录编号：可用于后续查询或重新下载
+        "X-Record-Id": result.data.recordId,
+        "X-File-Name": encodeURIComponent(result.data.fileName),
       },
     });
-  } catch {
-    return apiErrorResponse("INTERNAL_ERROR", "读取生成的文档失败", 500);
-  }
+  });
 }

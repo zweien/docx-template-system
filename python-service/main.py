@@ -21,9 +21,29 @@ block_start_pattern = re.compile(r"\{\{\s*#([\w" + CJK + r"]+)\s*\}\}")
 block_end_pattern = re.compile(r"\{\{\s*/([\w" + CJK + r"]+)\s*\}\}")
 placeholder_pattern = re.compile(r"\{\{\s*([\w" + CJK + r"]+)\s*\}\}")
 choice_control_pattern = re.compile(r"\{\{\s*选项:([\w" + CJK + r"]+)\|(single|multiple)\s*\}\}")
-choice_option_pattern = re.compile(r"^([□☐☑])\s*(.+)$")
+choice_marker_re = re.compile(r"[□☐☑]")
 checked_sym_chars = {"0052"}
 unchecked_sym_chars = {"00A3"}
+
+
+def parse_option_line(text: str):
+    """解析选项行，支持框在前（□ 男）与框在后（男 □）两种写法。
+
+    行内多选项一并拆分（□ 男 □ 女 / 男 □ 女 □）。
+    行必须以框开头或以框结尾，避免把正文里偶然出现的 □ 误判为选项。
+    返回 (labels, leading)；不是选项行返回 None。
+    """
+    t = text.strip()
+    if not t or not choice_marker_re.search(t):
+        return None
+    leading = bool(choice_marker_re.match(t[0]))
+    trailing = bool(choice_marker_re.match(t[-1]))
+    if not leading and not trailing:
+        return None
+    labels = [s.strip() for s in choice_marker_re.split(t) if s.strip()]
+    if not labels:
+        return None
+    return labels, leading
 
 app = FastAPI(title="DOCX Template Generator", version="1.0.0")
 
@@ -133,25 +153,25 @@ def process_choice_blocks_in_paragraphs(paragraphs, form_data):
                 continue
 
         while index < len(paragraphs):
-            option_match = choice_option_pattern.match(paragraphs[index].text)
-            if not option_match:
+            parsed = parse_option_line(paragraphs[index].text)
+            if parsed is None:
                 break
 
-            label = option_match.group(2)
+            labels, leading = parsed
 
-            # 行内多选项：一段内「□ 男 □ 女」按 □ 拆开分别打钩
-            sub_labels = [s.strip() for s in re.split(r"[□☐☑]", label) if s.strip()]
-            if len(sub_labels) >= 2:
+            if len(labels) >= 2:
+                # 行内多选项：一段内多个选项按 □ 拆开分别打钩，保持原文框位置风格
                 rebuilt = "  ".join(
-                    ("☑ " if sl in selected_values else "☐ ") + sl
-                    for sl in sub_labels
+                    (f"{('☑' if sl in selected_values else '☐')} {sl}" if leading
+                     else f"{sl} {'☑' if sl in selected_values else '☐'}")
+                    for sl in labels
                 )
-                replace_paragraph_text(paragraphs[index], rebuilt)
-                index += 1
-                continue
+            elif leading:
+                rebuilt = ("☑ " if labels[0] in selected_values else "☐ ") + labels[0]
+            else:
+                rebuilt = labels[0] + (" ☑" if labels[0] in selected_values else " ☐")
 
-            marker = "☑" if label in selected_values else "☐"
-            replace_paragraph_text(paragraphs[index], f"{marker} {label}")
+            replace_paragraph_text(paragraphs[index], rebuilt)
             index += 1
 
 

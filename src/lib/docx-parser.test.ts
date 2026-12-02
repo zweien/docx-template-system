@@ -82,6 +82,54 @@ describe("docx-parser", () => {
     expect(result.choiceBlocks.map((item) => item.key)).toEqual(["性别", "爱好"]);
   });
 
+  it("应解析框在后的选项行（男 □）", async () => {
+    const { dir, filePath } = await createDocxFile([
+      "{{选项:性别|single}}",
+      "男 □",
+      "女 □",
+    ]);
+    tempDirs.push(dir);
+
+    const result = await parseStructuredPlaceholders(filePath);
+
+    expect(result.choiceBlocks).toEqual([
+      {
+        key: "性别",
+        mode: "single",
+        options: [
+          { value: "男", label: "男", paragraphIndex: 1, markerText: "男" },
+          { value: "女", label: "女", paragraphIndex: 2, markerText: "女" },
+        ],
+      },
+    ]);
+  });
+
+  it("应拆分框在后的行内多选项（本科 □ 硕士 □）", async () => {
+    const { dir, filePath } = await createDocxFile([
+      "{{选项:学历|single}}",
+      "本科 □  硕士 □  博士 □",
+    ]);
+    tempDirs.push(dir);
+
+    const result = await parseStructuredPlaceholders(filePath);
+
+    expect(result.choiceBlocks[0].options.map((o) => o.value)).toEqual([
+      "本科",
+      "硕士",
+      "博士",
+    ]);
+  });
+
+  it("正文中间出现 □ 但首尾不是框时不应误判为选项", async () => {
+    const { dir, filePath } = await createDocxFile([
+      "{{选项:性别|single}}",
+      "以上三项 □ 均已完成",
+    ]);
+    tempDirs.push(dir);
+
+    await expect(parseStructuredPlaceholders(filePath)).rejects.toThrow("选项组");
+  });
+
   it("控制行后没有选项时应抛错", async () => {
     const { dir, filePath } = await createDocxFile([
       "{{选项:性别|single}}",

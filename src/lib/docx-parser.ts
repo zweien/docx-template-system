@@ -207,7 +207,31 @@ const blockEndRegex = new RegExp(`\\{\\{\\s*/([\\w${CJK_RANGE}]+)\\s*\\}\\}`, "g
 const choiceControlRegex = new RegExp(
   `\\{\\{\\s*选项:([\\w${CJK_RANGE}]+)\\|(single|multiple)\\s*\\}\\}`
 );
-const choiceOptionRegex = /^([□☐☑])\s*(.+)$/;
+const choiceMarkerChar = /[□☐☑]/;
+
+/**
+ * 解析选项行，支持两种写法（行内多选项一并拆分）：
+ *  - 框在前：`□ 男`、`□ 男  □ 女`
+ *  - 框在后：`男 □`、`本科 □  硕士 □`
+ * 行必须以框开头或以框结尾（避免把正文里偶然出现的 □ 误判为选项）。
+ * 不是选项行返回 null。
+ */
+function parseChoiceOptionLine(text: string): { labels: string[] } | null {
+  const t = text.trim();
+  if (!t || !choiceMarkerChar.test(t)) {
+    return null;
+  }
+  const leading = choiceMarkerChar.test(t[0]);
+  const trailing = choiceMarkerChar.test(t[t.length - 1]);
+  if (!leading && !trailing) {
+    return null;
+  }
+  const labels = t.split(/[□☐☑]/).map((s) => s.trim()).filter(Boolean);
+  if (labels.length === 0) {
+    return null;
+  }
+  return { labels };
+}
 const checkedSymChars = new Set(["0052"]);
 const uncheckedSymChars = new Set(["00A3"]);
 
@@ -254,35 +278,19 @@ export async function parseStructuredPlaceholders(filePath: string): Promise<Par
         break;
       }
 
-      const optionMatch = paragraphText.match(choiceOptionRegex);
-      if (!optionMatch) {
+      const parsedOption = parseChoiceOptionLine(paragraphText);
+      if (!parsedOption) {
         break;
       }
 
-      // 行内多选项：一段内「□ 男 □ 女」拆成多个独立选项
-      const inlineLabels = optionMatch[2]
-        .split(/[□☐☑]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (inlineLabels.length >= 2) {
-        for (const label of inlineLabels) {
-          options.push({
-            value: label,
-            label,
-            paragraphIndex: cursor,
-            markerText: optionMatch[1],
-          });
-        }
-        cursor++;
-        continue;
+      for (const label of parsedOption.labels) {
+        options.push({
+          value: label,
+          label,
+          paragraphIndex: cursor,
+          markerText: paragraphText.trim()[0],
+        });
       }
-
-      options.push({
-        value: optionMatch[2],
-        label: optionMatch[2],
-        paragraphIndex: cursor,
-        markerText: optionMatch[1],
-      });
       cursor++;
     }
 

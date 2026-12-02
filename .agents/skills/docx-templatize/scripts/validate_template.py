@@ -29,6 +29,21 @@ def para_text(p_xml: str) -> str:
     return "".join(unescape(m) for m in T_RE.findall(p_xml))
 
 
+MARKER_RE = re.compile(r"[□☐☑]")
+
+
+def parse_option_line(text: str):
+    """与系统解析器一致的选项行判定：支持框在前（□ 男）与框在后（男 □），
+    行内多选项一并拆分。行首或行尾必须是框，避免正文误判。返回 labels 或 None。"""
+    t = text.strip()
+    if not t or not MARKER_RE.search(t):
+        return None
+    if not (MARKER_RE.match(t[0]) or MARKER_RE.match(t[-1])):
+        return None
+    labels = [s.strip() for s in MARKER_RE.split(t) if s.strip()]
+    return labels or None
+
+
 def check_fullwidth(text: str) -> None:
     """全角花括号/百分号是模板失败的头号原因（中文输入法常见）。"""
     for ch, name in [("｛", "全角左花括号"), ("｝", "全角右花括号"), ("％", "全角百分号")]:
@@ -130,22 +145,21 @@ def validate_fill(xml: str) -> None:
                     continue
                 if stop_line.search(nxt):
                     break
-                om = option_line.match(nxt)
-                if not om:
+                parsed_opt = parse_option_line(nxt)
+                if parsed_opt is None:
                     break
-                # 行内多选项（一段里多个 □）：新版系统已原生支持拆分；旧版（≤v0.11.1）会当成一个长选项
-                if re.search(r"[□☐☑]", om.group(2)):
-                    sub = [s.strip() for s in re.split(r"[□☐☑]", om.group(2)) if s.strip()]
+                sub = parsed_opt
+                if len(sub) >= 2:
+                    # 行内多选项（一段里多个选项）：新版系统已原生支持拆分；旧版（≤v0.11.1）会当成一个长选项
                     opts.extend(sub)
                     last_opt_idx = j
                     warnings.append(
                         "选项行「" + nxt[:30] + "」为行内多选项（" + "、".join(sub) + "）——系统 v0.11.2+ 原生支持自动拆分打钩；"
                         "若内网部署的是旧版本（≤v0.11.1），请用 inline-choice 命令转为符号格式，或拆成每项一段"
                     )
-                    j += 1
-                    continue
-                opts.append(om.group(2))
-                last_opt_idx = j
+                else:
+                    opts.append(sub[0])
+                    last_opt_idx = j
                 j += 1
             if not opts and not inline_found:
                 errors.append("勾选项「" + key + "」后面没有选项行——控制行之后须紧跟「□ 选项文本」段落（每项一段）")

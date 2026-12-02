@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useImperativeHandle, forwardRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, ScanSearch, Upload, Settings2 } from "lucide-react";
+import { ArrowLeft, Loader2, ScanSearch, Upload, Settings2, Pencil, Plus } from "lucide-react";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { getPlaceholderInputTypeLabel } from "@/lib/placeholder-input-type";
 import { HelpTooltip } from "@/components/shared/help-tooltip";
+import { SimpleMarkdown } from "@/components/shared";
 
 interface TableColumn {
   key: string;
@@ -83,6 +84,9 @@ export const PlaceholderConfigTable = forwardRef<PlaceholderConfigTableHandle, {
   const [sourceTableId, setSourceTableId] = useState<string | null>(null);
   const [sourceField, setSourceField] = useState<string | null>(null);
   const [availableTables, setAvailableTables] = useState<DataTableWithFields[]>([]);
+
+  // Description editor dialog state（多行 Markdown 编辑 + 实时预览）
+  const [descEditing, setDescEditing] = useState<{ rowIndex: number; key: string; label: string; value: string } | null>(null);
   const [loadingTables, setLoadingTables] = useState(false);
   const [savingSource, setSavingSource] = useState(false);
 
@@ -465,26 +469,33 @@ export const PlaceholderConfigTable = forwardRef<PlaceholderConfigTableHandle, {
                     />
                   </TableCell>
 
-                  {/* Description - editable with inline save（多行，支持 Markdown） */}
+                  {/* Description - 摘要展示，点击打开弹窗编辑（多行 Markdown + 实时预览） */}
                   <TableCell>
-                    <Textarea
-                      value={row.description ?? ""}
-                      onChange={(e) =>
-                        updateRow(index, "description", e.target.value)
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDescEditing({
+                          rowIndex: index,
+                          key: row.key,
+                          label: row.label,
+                          value: row.description ?? "",
+                        })
                       }
-                      onBlur={() => {
-                        if (row.id && row.description !== undefined) {
-                          fetch(`/api/placeholders/${row.id}`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ description: row.description || null }),
-                          }).catch(() => {});
-                        }
-                      }}
-                      placeholder={"备注说明，支持 Markdown：\n- 列表项\n**加粗** `代码`"}
-                      className="min-h-[56px] w-[240px] text-sm"
-                      rows={2}
-                    />
+                      className="flex min-h-7 w-[200px] items-center gap-1 text-left text-sm text-muted-foreground hover:text-foreground"
+                      title="点击编辑备注（支持 Markdown）"
+                    >
+                      {row.description?.trim() ? (
+                        <>
+                          <span className="truncate">{row.description.replace(/[#>*`]/g, "").split("\n").filter(Boolean)[0]}</span>
+                          <Pencil className="h-3 w-3 shrink-0 opacity-50" />
+                        </>
+                      ) : (
+                        <>
+                          <span className="opacity-50">添加备注…</span>
+                          <Plus className="h-3 w-3 shrink-0 opacity-50" />
+                        </>
+                      )}
+                    </button>
                   </TableCell>
 
                   {/* Input Type - select */}
@@ -719,6 +730,65 @@ export const PlaceholderConfigTable = forwardRef<PlaceholderConfigTableHandle, {
               disabled={savingSource || (enablePicker && (!sourceTableId || !sourceField))}
             >
               {savingSource && <Loader2 className="h-4 w-4 animate-spin" />}
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 备注编辑弹窗：多行 Markdown 编辑 + 实时预览 */}
+      <Dialog open={!!descEditing} onOpenChange={(open) => !open && setDescEditing(null)}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>编辑备注 — {descEditing?.label ?? descEditing?.key}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <p className="text-xs font-[510] text-muted-foreground">
+                支持 Markdown：换行、- 列表、**粗体**、`代码`、&gt; 引用
+              </p>
+              <Textarea
+                value={descEditing?.value ?? ""}
+                onChange={(e) =>
+                  setDescEditing((prev) => (prev ? { ...prev, value: e.target.value } : prev))
+                }
+                placeholder={"例如：\n**填写要求：**\n- 说明用途\n- 注明编号规则"}
+                className="min-h-[220px] font-mono text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-[510] text-muted-foreground">预览（填表时的显示效果）</p>
+              <div className="min-h-[220px] rounded-md border border-border bg-muted/30 p-3 text-sm">
+                {descEditing?.value.trim() ? (
+                  <SimpleMarkdown source={descEditing.value} />
+                ) : (
+                  <span className="text-xs text-muted-foreground">暂无内容</span>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDescEditing(null)}>
+              取消
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!descEditing) return;
+                const { rowIndex, value } = descEditing;
+                updateRow(rowIndex, "description", value);
+                const row = placeholders[rowIndex];
+                if (row?.id) {
+                  await fetch(`/api/placeholders/${row.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ description: value || null }),
+                  }).catch(() => {
+                    toast.error("备注保存失败");
+                  });
+                }
+                setDescEditing(null);
+              }}
+            >
               保存
             </Button>
           </DialogFooter>

@@ -239,7 +239,19 @@ export function DynamicForm({
 
       if (!recordRes.ok) {
         const data = await recordRes.json().catch(() => null);
-        toast.error(data?.error?.message || "创建记录失败");
+        // 服务端校验出的字段级错误，直接标到对应字段上
+        const details: Array<{ key: string; message: string }> | undefined =
+          data?.error?.details;
+        if (Array.isArray(details) && details.length > 0) {
+          const serverErrors: Record<string, string> = {};
+          for (const detail of details) {
+            if (detail.key && !serverErrors[detail.key]) {
+              serverErrors[detail.key] = detail.message;
+            }
+          }
+          if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+        }
+        toast.error(details?.[0]?.message || data?.error?.message || "创建记录失败");
         return;
       }
 

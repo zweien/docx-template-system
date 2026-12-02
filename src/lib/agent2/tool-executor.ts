@@ -4,7 +4,7 @@ import { importPaper } from "./paper-import-executor";
 import { invalidateSchemaCache } from "./tool-helpers";
 import { invalidateSyspromptCache } from "./context-builder";
 import * as recordService from "@/lib/services/data-record.service";
-import { db } from "@/lib/db";
+import { generateFromTemplate } from "@/lib/services/generation.service";
 
 type ExecuteResult = {
   success: boolean;
@@ -63,44 +63,35 @@ export async function executeToolAction(
     }
 
     case "generateDocument": {
-      const templateId = toolInput.templateId as string;
-      const formData = toolInput.formData as Record<string, unknown>;
-
-      const template = await db.template.findUnique({
-        where: { id: templateId },
-        select: { filePath: true, name: true, status: true },
+      // 走统一的生成链路：校验 → 生成记录 → 渲染 → 审计
+      const result = await generateFromTemplate({
+        userId,
+        templateId: toolInput.templateId as string,
+        formData: toolInput.formData,
+        audit: { via: "assistant" },
       });
-
-      if (!template) {
-        return { success: false, error: `模板 ${templateId} 不存在` };
+      if (!result.success) {
+        const fieldErrors = result.error.details
+          ?.map((d) => `${d.key}：${d.message}`)
+          .join("；");
+        return {
+          success: false,
+          error: fieldErrors
+            ? `${result.error.message}：${fieldErrors}`
+            : result.error.message,
+          errorDetails: result.error,
+        };
       }
-
-      if (template.status !== "PUBLISHED") {
-        return { success: false, error: `模板未发布，当前状态: ${template.status}，无法生成文档` };
-      }
-
-      const pythonUrl = process.env.PYTHON_SERVICE_URL || "http://localhost:8065";
-      let response: Response;
-      try {
-        response = await fetch(`${pythonUrl}/generate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            template_path: template.filePath,
-            output_filename: `${template.name}-${Date.now()}.docx`,
-            form_data: formData,
-          }),
-        });
-      } catch {
-        return { success: false, error: "文档生成服务不可达，请检查服务是否运行" };
-      }
-
-      if (!response.ok) {
-        return { success: false, error: `文档生成失败：服务返回错误 (${response.status})` };
-      }
-
-      const result = await response.json();
-      return { success: true, data: result };
+      return {
+        success: true,
+        data: {
+          recordId: result.data.recordId,
+          fileName: result.data.fileName,
+          // 站内地址（需登录）：详情页与下载
+          pageUrl: `/records/${result.data.recordId}`,
+          downloadUrl: `/api/records/${result.data.recordId}/download`,
+        },
+      };
     }
 
     case "batchCreateRecords": {

@@ -11,6 +11,8 @@ export interface AuthenticatedUser {
   userId: string;
   role: Role;
   permission: ApiTokenPermission;
+  tokenId: string;
+  tokenName: string;
 }
 
 /**
@@ -90,6 +92,8 @@ export async function authenticateApiToken(
         userId: apiToken.user.id,
         role: apiToken.user.role,
         permission: apiToken.permission,
+        tokenId: apiToken.id,
+        tokenName: apiToken.name,
       },
     };
   } catch (error) {
@@ -116,6 +120,31 @@ export function requireWriteAccess(user: AuthenticatedUser): Response | null {
     return apiErrorResponse("FORBIDDEN", "需要管理员权限", 403);
   }
   if (user.permission === "READ_ONLY") {
+    return apiErrorResponse("FORBIDDEN", "此 Token 仅有只读权限", 403);
+  }
+  return null;
+}
+
+/**
+ * 生成文档：读写令牌即可，不要求管理员。
+ * 令牌代表持有人，而界面上任何登录用户都能填表生成。
+ */
+export function requireGenerateAccess(user: AuthenticatedUser): Response | null {
+  if (user.permission === "READ_ONLY") {
+    return apiErrorResponse("FORBIDDEN", "此 Token 仅有只读权限", 403);
+  }
+  return null;
+}
+
+/** 模板管理：需要管理员；写操作另需读写令牌 */
+export function requireAdmin(
+  user: AuthenticatedUser,
+  options?: { write?: boolean }
+): Response | null {
+  if (user.role !== "ADMIN") {
+    return apiErrorResponse("FORBIDDEN", "需要管理员权限", 403);
+  }
+  if ((options?.write ?? true) && user.permission === "READ_ONLY") {
     return apiErrorResponse("FORBIDDEN", "此 Token 仅有只读权限", 403);
   }
   return null;

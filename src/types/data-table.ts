@@ -211,9 +211,19 @@ export interface ImportResult {
 
 // ========== Service Result Types ==========
 
+/** 字段级错误：定位到具体占位符（key 为占位符键名，整体性错误为空串） */
+export interface ServiceErrorDetail {
+  key: string;
+  code: string;
+  message: string;
+}
+
 export type ServiceResult<T> =
   | { success: true; data: T }
-  | { success: false; error: { code: string; message: string } };
+  | {
+      success: false;
+      error: { code: string; message: string; details?: ServiceErrorDetail[] };
+    };
 
 // ========== Bundle Export/Import Types (version 2.0) ==========
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import * as recordService from "@/lib/services/record.service";
+import { getClientIp, getUserAgent } from "@/lib/request-utils";
 
 // ── POST /api/records/[id]/generate ──
 
@@ -53,8 +54,15 @@ export async function POST(
     // body 可为空，忽略解析错误
   }
 
-  // Trigger generation
-  const result = await recordService.generateDocument(id, { customSuffix });
+  // Trigger generation（生成审计在此写入，记录成功或失败）
+  const result = await recordService.generateDocument(id, {
+    customSuffix,
+    audit: {
+      via: "web",
+      ipAddress: getClientIp(request),
+      userAgent: getUserAgent(request),
+    },
+  });
 
   if (!result.success) {
     const status =

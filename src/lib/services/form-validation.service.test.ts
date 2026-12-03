@@ -144,6 +144,14 @@ describe("validateFormData", () => {
 
     const notArray = validateFormData([table], { 明细: "打印机" });
     expect(notArray.errors[0]).toMatchObject({ key: "明细", code: "INVALID_TYPE" });
+
+    // 空串按未填写处理，不报错也不崩溃
+    const emptyString = validateFormData([table], { 明细: "" });
+    expect(emptyString.valid).toBe(true);
+    expect(emptyString.data["明细"]).toEqual([]);
+
+    const blankString = validateFormData([{ ...table, required: true }], { 明细: "   " });
+    expect(blankString.errors[0]).toMatchObject({ key: "明细", code: "REQUIRED" });
   });
 
   it("类型不符时报 INVALID_TYPE", () => {

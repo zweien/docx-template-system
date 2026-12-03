@@ -8,6 +8,7 @@ import { existsSync } from "fs";
 import type { ServiceResult } from "@/types/data-table";
 import type { PlaceholderItem } from "@/types/placeholder";
 import { logAudit } from "@/lib/services/audit-log.service";
+import { deleteFile } from "@/lib/file.service";
 import {
   validateFormData,
   summarizeFieldErrors,
@@ -20,6 +21,8 @@ export interface GenerateAuditMeta {
   via: "web" | "api" | "assistant";
   /** 经 API Token 调用时的令牌名称 */
   tokenName?: string;
+  /** 实际发起本次生成的操作者（管理员代操作时与记录所有者不同） */
+  operatorId?: string;
   ipAddress?: string;
   userAgent?: string;
 }
@@ -201,6 +204,7 @@ interface GenerationRecord {
   user: { name: string | null; email: string | null } | null;
   template: {
     name: string;
+    status: string;
     placeholders: unknown[];
     currentVersion: { filePath: string } | null;
   };
@@ -231,6 +235,7 @@ export async function generateDocument(
         template: {
           select: {
             name: true,
+            status: true,
             placeholders: true,
             currentVersion: { select: { filePath: true } },
           },
@@ -264,6 +269,8 @@ export async function generateDocument(
         templateId: record.templateId,
         via: options.audit.via,
         tokenName: options.audit.tokenName,
+        // 管理员可代他人记录发起生成，审计注明实际操作者
+        operatorId: options.audit.operatorId,
         result: outcome.success ? "COMPLETED" : "FAILED",
         ...(!outcome.success
           ? { errorCode: outcome.error.code, error: outcome.error.message }
@@ -281,13 +288,30 @@ async function renderRecord(
   record: GenerationRecord,
   customSuffix?: string
 ): Promise<GenerationOutcome> {
+  // 标记失败并落库；标记本身失败时只影响记录状态，不改变返回结果
+  const failRecord = async (message: string) => {
+    await db.record
+      .updateMany({
+        where: { id: record.id, status: RecordStatus.PENDING },
+        data: { status: RecordStatus.FAILED, errorMessage: message },
+      })
+      .catch(() => {});
+  };
+
   try {
-    // a. 模板必须已发布
+    // a. 模板必须处于已发布状态（建记录与渲染之间可能被归档或替换文件）
+    if (record.template.status !== "PUBLISHED") {
+      const message = "模板已归档或未发布，无法生成文档";
+      await failRecord(message);
+      return { success: false, error: { code: "TEMPLATE_NOT_PUBLISHED", message } };
+    }
     const templatePath = record.template.currentVersion?.filePath;
     if (!templatePath) {
+      const message = "模板尚未发布，无法生成文档";
+      await failRecord(message);
       return {
         success: false,
-        error: { code: "NO_VERSION", message: "模板尚未发布，无法生成文档" },
+        error: { code: "NO_VERSION", message },
       };
     }
 
@@ -297,13 +321,8 @@ async function renderRecord(
       record.formData
     );
     if (!validation.valid) {
-      await db.record.update({
-        where: { id: record.id },
-        data: {
-          status: RecordStatus.FAILED,
-          errorMessage: `表单数据未通过校验：${summarizeFieldErrors(validation.errors)}`,
-        },
-      });
+      const message = `表单数据未通过校验：${summarizeFieldErrors(validation.errors)}`;
+      await failRecord(message);
       return {
         success: false,
         error: {
@@ -314,13 +333,16 @@ async function renderRecord(
       };
     }
 
-    // c. Update record status to PENDING
-    await db.record.update({
-      where: { id: record.id },
+    // c. 失败/已完成的旧记录恢复为待生成，允许重试（全新记录本就是 PENDING）。
+    //    并发生成的唯一性由完成时的条件写入（仅当记录仍为 PENDING）仲裁，
+    //    晚到的尝试不会覆盖先完成的结果。
+    await db.record.updateMany({
+      where: { id: record.id, status: { in: [RecordStatus.FAILED, RecordStatus.COMPLETED] } },
       data: { status: RecordStatus.PENDING },
     });
 
-    // d. Generate output filename
+    // d. 生成输出文件名：可读名用于展示与下载，落盘用记录 ID 隔离，
+    //    避免同一秒内多次生成（可能来自不同用户）互相覆盖
     const now = new Date();
     const yyyy = now.getFullYear().toString().padStart(4, "0");
     const MM = (now.getMonth() + 1).toString().padStart(2, "0");
@@ -335,7 +357,8 @@ async function renderRecord(
       ? rawSuffix.replace(/[<>:"/\\|?*]/g, "_").slice(0, 80)
       : "";
     const suffixPart = safeSuffix ? `_${safeSuffix}` : "";
-    const newFileName = `${record.template.name}_${yyyy}${MM}${dd}_${HH}${mm}${ss}${suffixPart}.docx`;
+    const displayFileName = `${record.template.name}_${yyyy}${MM}${dd}_${HH}${mm}${ss}${suffixPart}.docx`;
+    const diskFileName = `${record.id}.docx`;
 
     // e. Call Python service（用规范化后的数据：每个占位符都有取值，缺失的可选项为空值）
     const controller = new AbortController();
@@ -347,76 +370,69 @@ async function renderRecord(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           template_path: templatePath,
-          output_filename: newFileName,
+          output_filename: diskFileName,
           form_data: validation.data,
         }),
         signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
-
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
         const message = (errorData as { detail?: string })?.detail || `Python 服务返回错误: ${response.status}`;
-        await db.record.update({
-          where: { id: record.id },
-          data: { status: RecordStatus.FAILED, errorMessage: message },
-        });
+        await failRecord(message);
         return { success: false, error: { code: "GENERATE_FAILED", message } };
       }
 
-      // f. Save generated file from response
+      // f. Save generated file from response（读完响应体再停表：流式读取也可能卡住）
       const arrayBuffer = await response.arrayBuffer();
+      clearTimeout(timeoutId);
       const buffer = Buffer.from(arrayBuffer);
 
       const targetDir = join(process.cwd(), UPLOAD_DIR, "documents");
       if (!existsSync(targetDir)) await mkdir(targetDir, { recursive: true });
-      const filePath = join(targetDir, newFileName);
+      const filePath = join(targetDir, diskFileName);
       await writeFile(filePath, buffer);
 
-      // g. Update record as COMPLETED
-      const updated = await db.record.update({
-        where: { id: record.id },
+      // g. Update record as COMPLETED（仅当仍归属本次尝试；被并发抢先时不覆盖）
+      const updated = await db.record.updateMany({
+        where: { id: record.id, status: RecordStatus.PENDING },
         data: {
           status: RecordStatus.COMPLETED,
-          fileName: newFileName,
+          fileName: displayFileName,
           filePath,
           errorMessage: null,
         },
       });
+      if (updated.count === 0) {
+        await deleteFile(filePath).catch(() => {});
+        return {
+          success: false,
+          error: { code: "GENERATE_IN_PROGRESS", message: "该记录已由其他请求处理" },
+        };
+      }
 
       return {
         success: true,
         data: {
-          id: updated.id,
-          status: updated.status,
-          fileName: updated.fileName,
-          filePath: updated.filePath,
-          errorMessage: updated.errorMessage,
+          id: record.id,
+          status: RecordStatus.COMPLETED,
+          fileName: displayFileName,
+          filePath,
+          errorMessage: null,
         },
       };
     } catch (fetchError) {
       clearTimeout(timeoutId);
       if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
         const message = "文档生成超时（30秒）";
-        await db.record.update({
-          where: { id: record.id },
-          data: { status: RecordStatus.FAILED, errorMessage: message },
-        });
+        await failRecord(message);
         return { success: false, error: { code: "GENERATE_TIMEOUT", message } };
       }
       throw fetchError;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "文档生成失败";
-    try {
-      await db.record.update({
-        where: { id: record.id },
-        data: { status: RecordStatus.FAILED, errorMessage: message },
-      });
-    } catch {
-      // Ignore update errors in the catch block
-    }
+    await failRecord(message);
     return { success: false, error: { code: "GENERATE_FAILED", message } };
   }
 }

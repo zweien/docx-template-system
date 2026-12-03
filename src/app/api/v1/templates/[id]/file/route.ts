@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { basename } from "path";
-import { requireAdmin } from "@/lib/api-token-auth";
 import { ApiError, authApi, withErrors } from "@/lib/api-v1/shared";
 import { db } from "@/lib/db";
 
@@ -16,6 +15,9 @@ export async function GET(
 ) {
   return withErrors(async () => {
     const { id } = await params;
+    // 先鉴权再查模板：不给未授权调用方探测模板是否存在的机会
+    const user = await authApi(request);
+
     const template = await db.template.findUnique({
       where: { id },
       select: {
@@ -31,15 +33,16 @@ export async function GET(
       throw new ApiError(404, "NOT_FOUND", "模板不存在");
     }
 
+    const isAdmin = user.role === "ADMIN";
     const isPublished = template.status === "PUBLISHED";
-    const user = await authApi(
-      request,
-      isPublished ? undefined : (u) => requireAdmin(u, { write: false })
-    );
+    // 草稿与归档模板不对普通令牌开放，按不存在处理
+    if (!isPublished && !isAdmin) {
+      throw new ApiError(404, "NOT_FOUND", "模板不存在");
+    }
 
     const filePath =
       template.currentVersion?.filePath ??
-      (user.role === "ADMIN" ? template.filePath : null);
+      (isAdmin ? template.filePath : null);
     if (!filePath || !existsSync(filePath)) {
       throw new ApiError(404, "FILE_MISSING", "模板文件不存在");
     }

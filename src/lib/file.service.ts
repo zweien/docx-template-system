@@ -192,8 +192,17 @@ export function getTemplateSourceFilePath(
   fileName: string
 ): string | null {
   const dir = getTemplateSourcesDir(templateId);
+  // 单文件名硬检查：拒绝路径分隔符、目录上跳、盘符与 Windows ADS（如 file.docx:hidden）
+  if (
+    !fileName ||
+    /[/\\]/.test(fileName) ||
+    fileName.includes("..") ||
+    fileName.includes(":")
+  ) {
+    return null;
+  }
   const target = resolve(dir, fileName);
-  // 校验解析后仍在 sources/ 目录内。用相对路径判断，兼容 Windows 的反斜杠分隔符
+  // 双保险：校验解析后仍在 sources/ 目录内（兼容 Windows 的反斜杠分隔符）
   const inside = relative(dir, target);
   if (!inside || inside.startsWith("..") || isAbsolutePath(inside)) return null;
   if (!existsSync(target)) return null;

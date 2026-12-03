@@ -30,9 +30,26 @@ const SKILLS = [
 export function AgentSkillsCard({ baseUrl }: AgentSkillsCardProps) {
   const envTemplate = `IDRL_API_URL=${baseUrl}\nIDRL_API_TOKEN=idrl_你的Token`;
 
-  const copyEnv = () => {
-    navigator.clipboard.writeText(envTemplate);
-    toast.success("已复制环境变量模板");
+  const copyEnv = async () => {
+    // 内网 HTTP 部署下 Clipboard API 可能不可用，退回 execCommand 方案
+    try {
+      await navigator.clipboard.writeText(envTemplate);
+      toast.success("已复制环境变量模板");
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = envTemplate;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      if (copied) {
+        toast.success("已复制环境变量模板");
+      } else {
+        toast.error("复制失败，请手动选中代码框中的文本复制");
+      }
+    }
   };
 
   return (
@@ -95,7 +112,7 @@ export function AgentSkillsCard({ baseUrl }: AgentSkillsCardProps) {
                 variant="outline"
                 size="sm"
                 className="shrink-0"
-                onClick={copyEnv}
+                onClick={() => void copyEnv()}
               >
                 复制
               </Button>
@@ -116,7 +133,15 @@ export function AgentSkillsCard({ baseUrl }: AgentSkillsCardProps) {
           >
             /api/v1/openapi.json
           </a>
-          （开放接口使用指南见在线文档）
+          ；使用指南见
+          <a
+            className="underline hover:text-foreground"
+            href="https://zweien.github.io/docx-template-system/guide/open-api"
+            target="_blank"
+            rel="noreferrer"
+          >
+            在线文档「开放接口」
+          </a>
         </p>
       </div>
     </div>

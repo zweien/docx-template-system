@@ -11,6 +11,8 @@ type ExecuteResult = {
   data?: unknown;
   error?: string;
   errorDetails?: { code: string; message: string };
+  /** 渲染失败时已建立的生成记录编号，便于追查 */
+  recordId?: string;
 };
 
 export async function executeToolAction(
@@ -80,6 +82,7 @@ export async function executeToolAction(
             ? `${result.error.message}：${fieldErrors}`
             : result.error.message,
           errorDetails: result.error,
+          recordId: result.recordId,
         };
       }
       return {

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  ApiError,
   auditApi,
   authApi,
   unwrap,
@@ -29,10 +30,17 @@ function toAttachmentItem(item: TemplateAttachmentItem) {
 }
 
 // GET /api/v1/templates/[id]/attachments：列出模板的参考附件（任意有效令牌）
+// 草稿/归档模板的参考附件仅管理员可见
 export function GET(request: NextRequest, { params }: RouteParams) {
   return withErrors(async () => {
-    await authApi(request);
+    const user = await authApi(request);
     const { id } = await params;
+
+    const template = await unwrap(await getTemplateName(id), { GET_FAILED: 500 });
+    if (template.status !== "PUBLISHED" && user.role !== "ADMIN") {
+      throw new ApiError(404, "NOT_FOUND", "模板不存在或未发布");
+    }
+
     const items = await unwrap(await listTemplateAttachments(id), { LIST_FAILED: 500 });
     return Response.json({ data: items.map(toAttachmentItem) });
   });
@@ -46,7 +54,12 @@ export function POST(request: NextRequest, { params }: RouteParams) {
 
     const template = await unwrap(await getTemplateName(id), { GET_FAILED: 500 });
 
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      throw new ApiError(400, "VALIDATION_ERROR", "请求应为 multipart/form-data 格式");
+    }
     const files = formData.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
     const uploaded = await Promise.all(
       files.map(async (f) => ({

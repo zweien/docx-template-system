@@ -126,12 +126,20 @@ export function planPlaceholderMerge(
       continue;
     }
 
+    // 文本类内部互不覆盖：解析器对普通 {{ key }} 恒给 TEXT，
+    // 人工改成的 TEXTAREA（多行）不该被一次重新解析悄悄改回去
+    const textLike = new Set(["TEXT", "TEXTAREA"]);
+    const inputType =
+      textLike.has(current.inputType) && textLike.has(entry.inputType)
+        ? current.inputType
+        : entry.inputType;
+
     const data: PlaceholderMergePlan["updates"][number]["data"] = {
-      inputType: entry.inputType,
+      inputType,
       columns: null,
       choiceConfig: null,
     };
-    if (entry.inputType === "TABLE") {
+    if (inputType === "TABLE") {
       // 列定义跟随新文档：仍存在的列保留原标签，新列以键名为标签，消失的列删除
       const previousColumns = Array.isArray(current.columns)
         ? (current.columns as { key: string; label: string }[])
@@ -144,8 +152,8 @@ export function planPlaceholderMerge(
         label: labelByColumnKey.get(col.key) ?? col.label,
       }));
     } else if (
-      entry.inputType === "CHOICE_SINGLE" ||
-      entry.inputType === "CHOICE_MULTI"
+      inputType === "CHOICE_SINGLE" ||
+      inputType === "CHOICE_MULTI"
     ) {
       // 选项配置整体替换为最新解析结果
       data.choiceConfig = entry.choiceConfig ?? null;
@@ -300,38 +308,41 @@ export async function parsePlaceholders(
 
     const plan = planPlaceholderMerge(placeholderData, existingPlaceholders);
 
-    if (plan.deleteIds.length > 0) {
-      await db.placeholder.deleteMany({
-        where: { id: { in: plan.deleteIds } },
-      });
-    }
+    // 删除、更新、新建放进同一事务：合并中途失败不留下改了一半的占位符
+    await db.$transaction(async (tx) => {
+      if (plan.deleteIds.length > 0) {
+        await tx.placeholder.deleteMany({
+          where: { id: { in: plan.deleteIds } },
+        });
+      }
 
-    for (const update of plan.updates) {
-      await db.placeholder.update({
-        where: { id: update.id },
-        data: {
-          inputType: update.data
-            .inputType as "TEXT" | "TABLE" | "CHOICE_SINGLE" | "CHOICE_MULTI",
-          columns: toJsonValue(update.data.columns),
-          choiceConfig: toJsonValue(update.data.choiceConfig),
-        },
-      });
-    }
+      for (const update of plan.updates) {
+        await tx.placeholder.update({
+          where: { id: update.id },
+          data: {
+            inputType: update.data
+              .inputType as "TEXT" | "TABLE" | "CHOICE_SINGLE" | "CHOICE_MULTI",
+            columns: toJsonValue(update.data.columns),
+            choiceConfig: toJsonValue(update.data.choiceConfig),
+          },
+        });
+      }
 
-    if (plan.creates.length > 0) {
-      await db.placeholder.createMany({
-        data: plan.creates.map((item) => ({
-          key: item.key,
-          label: item.label,
-          inputType: item.inputType,
-          required: item.required,
-          sortOrder: item.sortOrder,
-          templateId,
-          columns: toJsonValue(item.columns),
-          choiceConfig: toJsonValue(item.choiceConfig),
-        })),
-      });
-    }
+      if (plan.creates.length > 0) {
+        await tx.placeholder.createMany({
+          data: plan.creates.map((item) => ({
+            key: item.key,
+            label: item.label,
+            inputType: item.inputType,
+            required: item.required,
+            sortOrder: item.sortOrder,
+            templateId,
+            columns: toJsonValue(item.columns),
+            choiceConfig: toJsonValue(item.choiceConfig),
+          })),
+        });
+      }
+    });
 
     // Retrieve the created placeholders to return full objects
     const placeholders = await db.placeholder.findMany({

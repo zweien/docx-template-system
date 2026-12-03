@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { requireGenerateAccess } from "@/lib/api-token-auth";
-import { ApiError, authApi, readJson, withErrors } from "@/lib/api-v1/shared";
-import { generateFromTemplate } from "@/lib/services/generation.service";
+import { ApiError, authApi, readJson, unwrap, withErrors } from "@/lib/api-v1/shared";
+import { generateFromTemplate, loadFillTemplate } from "@/lib/services/generation.service";
 import { getClientIp, getUserAgent } from "@/lib/request-utils";
 import { v1FormDataSchema } from "@/lib/validators/api-v1";
 
@@ -20,6 +20,13 @@ export async function POST(
     const user = await authApi(request, requireGenerateAccess);
     const { id } = await params;
     const body = v1FormDataSchema.parse(await readJson(request));
+
+    // 生成前先按统一的可见性规则加载模板：对普通令牌隐藏草稿/归档模板（404），
+    // 文件下载型直接给出 400，不进入建记录流程
+    await unwrap(await loadFillTemplate(id, user.role === "ADMIN"), {
+      NOT_FOUND: 404,
+      NOT_FILL_TYPE: 400,
+    });
 
     const result = await generateFromTemplate({
       userId: user.userId,
@@ -40,6 +47,7 @@ export async function POST(
         NOT_FILL_TYPE: 400,
         VALIDATION_ERROR: 400,
         TEMPLATE_NOT_PUBLISHED: 409,
+        GENERATE_IN_PROGRESS: 409,
       };
       throw new ApiError(
         statusByCode[result.error.code] ?? 500,

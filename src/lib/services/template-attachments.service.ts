@@ -15,6 +15,52 @@ type ServiceResult<T> =
 /** 单个参考附件大小上限：50MB */
 export const MAX_TEMPLATE_ATTACHMENT_SIZE = 50 * 1024 * 1024;
 
+/**
+ * 允许的参考附件格式：扩展名 → 服务端推导的 MIME。
+ * 不信任客户端声明的类型；HTML/SVG 这类可在浏览器内执行的内容一律不收。
+ */
+const ALLOWED_ATTACHMENT_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** 这些类型允许 ?inline=1 内联展示；其余一律强制下载，避免同源主动内容 */
+const SAFE_INLINE_MIME = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+]);
+
+/** 按扩展名推导 MIME；不在白名单内返回 null */
+export function deriveAttachmentMimeType(fileName: string): string | null {
+  const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
+  return ALLOWED_ATTACHMENT_TYPES[ext] ?? null;
+}
+
+/** 组装下载响应头：非安全类型即使带 inline=1 也强制下载 */
+export function attachmentResponseHeaders(
+  mimeType: string,
+  fileName: string,
+  inline: boolean
+): Record<string, string> {
+  const disposition = inline && SAFE_INLINE_MIME.has(mimeType) ? "inline" : "attachment";
+  return {
+    "Content-Type": mimeType,
+    "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    "X-Content-Type-Options": "nosniff",
+  };
+}
+
 /** 参考附件列表项 */
 export interface TemplateAttachmentItem {
   id: string;
@@ -33,16 +79,19 @@ export interface UploadedAttachmentFile {
   buffer: Buffer;
 }
 
-/** 供路由做存在性检查与审计：返回模板名，模板不存在时报 NOT_FOUND */
+/** 供路由做存在性检查与审计：返回模板名与状态，模板不存在时报 NOT_FOUND */
 export async function getTemplateName(
   templateId: string
-): Promise<ServiceResult<{ name: string }>> {
+): Promise<ServiceResult<{ name: string; status: string }>> {
   try {
-    const template = await db.template.findUnique({ where: { id: templateId }, select: { name: true } });
+    const template = await db.template.findUnique({
+      where: { id: templateId },
+      select: { name: true, status: true },
+    });
     if (!template) {
       return { success: false, error: { code: "NOT_FOUND", message: "模板不存在" } };
     }
-    return { success: true, data: { name: template.name } };
+    return { success: true, data: { name: template.name, status: template.status } };
   } catch (error) {
     const message = error instanceof Error ? error.message : "获取模板失败";
     return { success: false, error: { code: "GET_FAILED", message } };
@@ -100,6 +149,17 @@ export async function uploadTemplateAttachments(
           error: { code: "VALIDATION_ERROR", message: `文件「${file.name}」超过 50MB 限制` },
         };
       }
+      // 格式白名单 + 服务端推导 MIME：不接受客户端声明的类型
+      const mimeType = deriveAttachmentMimeType(file.name);
+      if (!mimeType) {
+        return {
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: `文件「${file.name}」格式不支持，仅支持 PDF、Word、Excel、PPT 和常见图片`,
+          },
+        };
+      }
       const attachmentId = randomUUID();
       const meta = await saveTemplateRefAttachment(file.buffer, file.name, templateId, attachmentId);
       const count = await db.templateAttachment.count({ where: { templateId } });
@@ -109,7 +169,7 @@ export async function uploadTemplateAttachments(
           templateId,
           fileName: meta.fileName,
           originalFileName: file.name,
-          mimeType: file.mimeType || "application/octet-stream",
+          mimeType,
           fileSize: file.buffer.length,
           filePath: meta.filePath,
           uploadedById,
@@ -154,15 +214,28 @@ export async function deleteTemplateAttachment(
   }
 }
 
-/** 读取参考附件内容供下载；记录不存在、不属于该模板或文件缺失都报 NOT_FOUND */
+/** 读取参考附件内容供下载；记录不存在、不属于该模板或文件缺失都报 NOT_FOUND。
+ *  一并返回模板状态，供路由做可见性检查（草稿/归档模板仅管理员可读）。 */
 export async function getTemplateAttachmentFile(
   templateId: string,
   attachmentId: string
-): Promise<ServiceResult<{ buffer: Buffer; mimeType: string; fileName: string }>> {
+): Promise<
+  ServiceResult<{
+    buffer: Buffer;
+    mimeType: string;
+    fileName: string;
+    templateStatus: string;
+  }>
+> {
   try {
     const attachment = await db.templateAttachment.findUnique({
       where: { id: attachmentId },
-      select: { filePath: true, originalFileName: true, mimeType: true, template: { select: { id: true } } },
+      select: {
+        filePath: true,
+        originalFileName: true,
+        mimeType: true,
+        template: { select: { id: true, status: true } },
+      },
     });
     if (!attachment || attachment.template.id !== templateId || !existsSync(attachment.filePath)) {
       return { success: false, error: { code: "NOT_FOUND", message: "附件不存在" } };
@@ -175,6 +248,7 @@ export async function getTemplateAttachmentFile(
         buffer,
         mimeType: attachment.mimeType || "application/octet-stream",
         fileName: attachment.originalFileName || basename(attachment.filePath),
+        templateStatus: attachment.template.status,
       },
     };
   } catch (error) {

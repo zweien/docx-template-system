@@ -19,14 +19,15 @@ export async function GET(
   if (!result.success) {
     return NextResponse.json({ error: result.error }, { status: 404 });
   }
-  const { buffer, mimeType, fileName } = result.data;
+  const { buffer, mimeType, fileName, templateStatus } = result.data;
+
+  // 草稿/归档模板的参考附件仅管理员可下载
+  if (templateStatus !== "PUBLISHED" && session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: { code: "NOT_FOUND", message: "附件不存在" } }, { status: 404 });
+  }
 
   const inline = request.nextUrl.searchParams.get("inline") === "1";
   return new NextResponse(new Uint8Array(buffer), {
-    headers: {
-      "Content-Type": mimeType,
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-      "Content-Length": String(buffer.length),
-    },
+    headers: attachmentsService.attachmentResponseHeaders(mimeType, fileName, inline),
   });
 }

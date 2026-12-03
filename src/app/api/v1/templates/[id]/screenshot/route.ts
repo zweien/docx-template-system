@@ -16,7 +16,12 @@ export function POST(request: NextRequest, { params }: RouteParams) {
     const user = await authApi(request, (u) => requireAdmin(u));
     const { id } = await params;
 
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      throw new ApiError(400, "VALIDATION_ERROR", "请求应为 multipart/form-data 格式");
+    }
     const file = formData.get("file");
     if (!file || typeof file === "string") {
       throw new ApiError(400, "VALIDATION_ERROR", "请选择图片文件");

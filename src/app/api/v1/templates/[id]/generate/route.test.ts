@@ -70,6 +70,11 @@ describe("api/v1 generate route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authenticateApiTokenMock.mockResolvedValue({ success: true, data: USER });
+    // 路由在生成前做模板可见性预检
+    loadFillTemplateMock.mockResolvedValue({
+      success: true,
+      data: { id: "t1", status: "PUBLISHED", placeholders: PLACEHOLDERS },
+    });
   });
 
   it("未带令牌时返回 401", async () => {

@@ -192,7 +192,9 @@ export function validateFormData(
     }
 
     if (ph.inputType === "TABLE") {
-      if (!isEmptyScalar(raw) && !Array.isArray(raw)) {
+      // 空串/空白串按“没有填写”处理，与文本字段一致（否则会当成非数组报 500）
+      const normalizedRaw = isEmptyScalar(raw) ? [] : raw;
+      if (!Array.isArray(normalizedRaw)) {
         errors.push({
           key: ph.key,
           code: "INVALID_TYPE",
@@ -202,7 +204,7 @@ export function validateFormData(
         continue;
       }
 
-      const rows = (raw as unknown[] | undefined) ?? [];
+      const rows = normalizedRaw;
       const columns = Array.isArray(ph.columns) ? ph.columns : null;
       const columnKeys = columns ? new Set(columns.map((c) => c.key)) : null;
       const normalizedRows: Record<string, string>[] = [];

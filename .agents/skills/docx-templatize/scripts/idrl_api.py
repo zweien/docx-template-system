@@ -96,6 +96,28 @@ def _decode_json(raw):
         return None
 
 
+class _CrossOriginRedirectDenied(urlerror.URLError):
+    pass
+
+
+class _SafeRedirectHandler(urlrequest.HTTPRedirectHandler):
+    """只跟随同源重定向：Authorization 头不允许流向其他站点，也不允许 HTTPS 降级。"""
+
+    def __init__(self, origin):
+        super().__init__()
+        self._origin = origin  # (scheme, netloc)
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parts = urlparse.urlparse(newurl)
+        if (parts.scheme, parts.netloc) != self._origin:
+            raise _CrossOriginRedirectDenied("拒绝跟随跨源重定向：%s" % newurl)
+        if self._origin[0] == "https" and parts.scheme != "https":
+            raise _CrossOriginRedirectDenied(
+                "拒绝跟随降级重定向（HTTPS → %s）" % parts.scheme
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def request(method, path, params=None, body=None, raw=False, headers_extra=None):
     """发送请求。raw=False 时返回解析后的 JSON；raw=True 时返回 (字节, 响应头)。"""
     url = base_url() + path
@@ -112,11 +134,19 @@ def request(method, path, params=None, body=None, raw=False, headers_extra=None)
         headers.update(headers_extra)
     req = urlrequest.Request(url, data=data, method=method, headers=headers)
     try:
-        with urlrequest.urlopen(req, timeout=TIMEOUT_SECONDS, context=_ssl_context()) as resp:
+        parts = urlparse.urlparse(url)
+        handlers = [_SafeRedirectHandler((parts.scheme, parts.netloc))]
+        context = _ssl_context()
+        if context is not None:
+            handlers.append(urlrequest.HTTPSHandler(context=context))
+        opener = urlrequest.build_opener(*handlers)
+        with opener.open(req, timeout=TIMEOUT_SECONDS) as resp:
             payload = resp.read()
             if raw:
                 return payload, resp.headers
             return _decode_json(payload)
+    except _CrossOriginRedirectDenied as exc:
+        raise ApiError(0, "REDIRECT_DENIED", str(exc.reason))
     except urlerror.HTTPError as exc:
         raw_body = exc.read()
         parsed = _decode_json(raw_body)
@@ -141,8 +171,10 @@ def multipart(fields, files):
         parts.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n'
                       % (boundary, key, value)).encode("utf-8"))
     for field, filename, blob in files:
+        # 文件名里的引号/反斜杠会破坏 multipart 边界语法，先做替换
+        safe_name = filename.replace("\\", "_").replace('"', "_")
         head = ('--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\n'
-                'Content-Type: application/octet-stream\r\n\r\n' % (boundary, field, filename))
+                'Content-Type: application/octet-stream\r\n\r\n' % (boundary, field, safe_name))
         parts.append(head.encode("utf-8") + blob + b"\r\n")
     parts.append(("--%s--\r\n" % boundary).encode("utf-8"))
     return b"".join(parts), "multipart/form-data; boundary=" + boundary
@@ -314,6 +346,17 @@ def cmd_validate(args):
         emit("校验通过。")
 
 
+def _ensure_document_response(headers):
+    """生成/下载接口应返回文档字节；拿到 HTML 说明配置或登录有问题，直接报错而不是存成坏文件。"""
+    content_type = (headers.get("Content-Type") or "").lower()
+    if "text/html" in content_type or "application/json" in content_type:
+        raise ApiError(
+            502,
+            "UNEXPECTED_RESPONSE",
+            "接口返回了网页而非文档（请检查 IDRL_API_URL 是否指向系统地址）",
+        )
+
+
 def cmd_generate(args):
     form_data, suffix = read_form_data(args.data)
     payload = {"formData": form_data}
@@ -322,6 +365,7 @@ def cmd_generate(args):
         payload["customSuffix"] = suffix
     blob, headers = request("POST", "/api/v1/templates/%s/generate" % urlparse.quote(args.id, safe=""),
                             body=payload, raw=True)
+    _ensure_document_response(headers)
     file_name = os.path.basename(urlparse.unquote(headers.get("X-File-Name", ""))) or "generated.docx"
     out_path = args.out or file_name
     with open(out_path, "wb") as handle:
@@ -350,6 +394,7 @@ def cmd_records(args):
 
 def cmd_fetch(args):
     blob, headers = request("GET", "/api/v1/records/%s/download" % urlparse.quote(args.id, safe=""), raw=True)
+    _ensure_document_response(headers)
     out_path = args.out or os.path.basename(urlparse.unquote(headers.get("Content-Disposition", "record.docx").split("filename*=UTF-8''")[-1]))
     with open(out_path, "wb") as handle:
         handle.write(blob)
@@ -412,13 +457,17 @@ def cmd_configure(args):
     if not isinstance(overrides, list):
         raise UsageError("配置文件应是一个数组，或以键名为键的对象")
 
-    allowed = {"label", "inputType", "required", "defaultValue", "sortOrder", "description", "enablePicker"}
+    allowed = {
+        "label", "inputType", "required", "defaultValue", "sortOrder",
+        "description", "enablePicker", "sourceTableId", "sourceField",
+    }
     merged, seen = [], set()
     for item in overrides:
         key = item.get("key")
         if key not in current:
             raise UsageError("模板里没有占位符「%s」" % key)
         base = current[key]
+        source = base.get("source") or {}
         entry = {
             "key": key,
             "label": base.get("label") or key,
@@ -428,6 +477,9 @@ def cmd_configure(args):
             "sortOrder": base.get("sortOrder", 0),
             "enablePicker": bool(base.get("enablePicker")),
             "description": base.get("description"),
+            # 数据源配置一并回传，避免整份提交时被清空
+            "sourceTableId": source.get("dataTableId"),
+            "sourceField": source.get("field"),
         }
         for field in allowed:
             if field in item:
@@ -438,6 +490,7 @@ def cmd_configure(args):
     for key, base in current.items():
         if key in seen:
             continue
+        source = base.get("source") or {}
         merged.append({
             "key": key,
             "label": base.get("label") or key,
@@ -447,6 +500,8 @@ def cmd_configure(args):
             "sortOrder": base.get("sortOrder", 0),
             "enablePicker": bool(base.get("enablePicker")),
             "description": base.get("description"),
+            "sourceTableId": source.get("dataTableId"),
+            "sourceField": source.get("field"),
         })
 
     result = request("PUT", "/api/v1/templates/%s/placeholders" % urlparse.quote(args.id, safe=""),

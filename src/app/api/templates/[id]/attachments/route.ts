@@ -15,6 +15,16 @@ export async function GET(
     return NextResponse.json({ error: { code: "UNAUTHORIZED", message: "未登录" } }, { status: 401 });
   }
   const { id } = await params;
+
+  // 草稿/归档模板的参考附件仅管理员可见（与模板本身的可见性一致）
+  const template = await attachmentsService.getTemplateName(id);
+  if (!template.success) {
+    return NextResponse.json({ error: template.error }, { status: 404 });
+  }
+  if (template.data.status !== "PUBLISHED" && session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: { code: "NOT_FOUND", message: "模板不存在或未发布" } }, { status: 404 });
+  }
+
   const result = await attachmentsService.listTemplateAttachments(id);
   if (!result.success) {
     return NextResponse.json({ error: result.error }, { status: 500 });

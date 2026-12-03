@@ -54,11 +54,12 @@ export async function POST(
     // body 可为空，忽略解析错误
   }
 
-  // Trigger generation（生成审计在此写入，记录成功或失败）
+  // Trigger generation（生成审计在此写入，记录成功或失败；管理员代操作时注明实际操作者）
   const result = await recordService.generateDocument(id, {
     customSuffix,
     audit: {
       via: "web",
+      operatorId: session.user.id,
       ipAddress: getClientIp(request),
       userAgent: getUserAgent(request),
     },

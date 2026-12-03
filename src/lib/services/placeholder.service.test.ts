@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const parseStructuredPlaceholdersMock = vi.fn();
 
 const dbMock = {
+  $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(dbMock)),
   template: {
     findUnique: vi.fn(),
   },
@@ -308,6 +309,24 @@ describe("placeholder.service", () => {
     expect(textUpdate?.data.inputType).toBe("TEXT");
     expect(textUpdate?.data.columns).toBeNull();
     expect(textUpdate?.data.choiceConfig).toBeNull();
+  });
+
+  it("planPlaceholderMerge 文本类内部互不覆盖（TEXT↔TEXTAREA 保留人工类型）", async () => {
+    const service = await import("./placeholder.service");
+    const parsed = [
+      { key: "备注", label: "备注", inputType: "TEXT" as const, required: false, sortOrder: 0 },
+    ];
+    const existing = [
+      { id: "ph-1", key: "备注", inputType: "TEXTAREA", sortOrder: 0, columns: null, choiceConfig: null },
+    ];
+
+    const plan = service.planPlaceholderMerge(parsed, existing);
+
+    expect(plan.updates).toHaveLength(1);
+    // 普通占位符解析结果恒为 TEXT，人工改成的多行不该被重新解析改回去
+    expect(plan.updates[0].data.inputType).toBe("TEXTAREA");
+    expect(plan.updates[0].data.columns).toBeNull();
+    expect(plan.updates[0].data.choiceConfig).toBeNull();
   });
 
   it("planPlaceholderMerge 删除消失的键并让新键接在最大排序之后", async () => {

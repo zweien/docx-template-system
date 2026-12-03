@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.7](https://github.com/zweien/docx-template-system/compare/v0.11.6...v0.11.7) (2026-12-03)
+
+
+### Bug Fixes
+
+* 编辑向导只改基本信息（名称/描述/截图/分类/标签）时保存即完成，不再强制走发布流程产生新版本 ([ad37cd3](https://github.com/zweien/docx-template-system/commit/ad37cd31db41dac4f26e7d7138c6e17503fb7d14))
+
 ## [0.11.6](https://github.com/zweien/docx-template-system/compare/v0.11.5...v0.11.6) (2026-12-03)
 
 

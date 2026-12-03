@@ -13,7 +13,7 @@
 [![Version](https://img.shields.io/github/v/tag/zweien/docx-template-system?label=Version&color=blue)](https://github.com/zweien/docx-template-system/releases)
 [![文档站](https://img.shields.io/badge/文档站-在线阅读-blue)](https://zweien.github.io/docx-template-system/)
 
-> **v0.11.5** · [在线文档](https://zweien.github.io/docx-template-system/)
+> **v0.11.6** · [在线文档](https://zweien.github.io/docx-template-system/)
 
 模板驱动的办公自动化系统。支持两种模板：**填表生成型**（上传带 `{{ placeholder }}` 标记的 `.docx`，配置占位符后通过动态表单填写数据自动生成文档）与**文件下载型**（上传一套文件打包供团队直接下载）。同时提供报告撰写、文档收集、预算报告等功能模块。
 

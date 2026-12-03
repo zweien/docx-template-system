@@ -93,6 +93,12 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
   const [loadingInfo, setLoadingInfo] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
+  // 只改基本信息（未换文件）的已发布/已归档模板：保存即完成，不进入发布流程、不产生新版本
+  const infoOnlyEdit =
+    isEditMode &&
+    !file &&
+    (templateInfo?.status === "PUBLISHED" || templateInfo?.status === "ARCHIVED");
+
   // ── Fetch template info in edit mode ──
 
   const fetchTemplateInfo = useCallback(
@@ -127,6 +133,12 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
         setCurrentFileName(data.originalFileName || data.fileName);
         setExistingScreenshot(data.screenshot);
         setIsDownload(data.deliveryMode === "DOWNLOAD");
+        // 编辑模式第一步就需要知道模板状态（判断“只改信息”还是“换文件后需重新发布”）
+        setTemplateInfo({
+          ...data,
+          placeholderCount: data.placeholders?.length ?? 0,
+          nextVersion: 1,
+        });
       }
       setLoadingTemplate(false);
     };
@@ -335,6 +347,15 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
 
         if (hasNewFile) {
           toast.success("模板文件已替换，请重新发布后生效");
+        } else if (
+          templateInfo?.status === "PUBLISHED" ||
+          templateInfo?.status === "ARCHIVED"
+        ) {
+          // 只改了基本信息（名称/描述/截图/分类/标签），模板内容未动：
+          // 已发布/已归档模板无需也不应产生新版本，保存即完成
+          toast.success("模板信息已更新");
+          router.push(`/templates/${workingTemplateId}`);
+          return;
         } else {
           toast.success("模板信息已更新");
         }
@@ -820,8 +841,8 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : null}
-              下一步
-              <ArrowRight className="h-4 w-4" />
+              {infoOnlyEdit ? "保存" : "下一步"}
+              {!infoOnlyEdit && <ArrowRight className="h-4 w-4" />}
             </Button>
           ) : (
             <Button

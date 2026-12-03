@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.6](https://github.com/zweien/docx-template-system/compare/v0.11.5...v0.11.6) (2026-12-03)
+
+
+### Features
+
+* 个人设置页新增 Agent 技能下载与接入说明（技能包随镜像部署至 public/skills） ([f2b1f93](https://github.com/zweien/docx-template-system/commit/f2b1f938e436d99a101b41b35535f9da81dc6398))
+
+
+### Bug Fixes
+
+* 修复 Codex review 发现的安全与正确性问题 ([2e16cd8](https://github.com/zweien/docx-template-system/commit/2e16cd8c9d1b4d57cf2bfe8207ed57e33cdfd109))
+
 ## [0.11.5](https://github.com/zweien/docx-template-system/compare/v0.11.4...v0.11.5) (2026-12-02)
 
 

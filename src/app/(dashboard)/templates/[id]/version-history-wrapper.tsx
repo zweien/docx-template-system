@@ -12,7 +12,7 @@ export function VersionHistoryDialogWrapper({ templateId }: { templateId: string
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         <History className="h-4 w-4" />
-        <span className="hidden sm:inline">版本历史</span>
+        <span className="sr-only sm:not-sr-only">版本历史</span>
       </Button>
       <VersionHistoryDialog
         templateId={templateId}

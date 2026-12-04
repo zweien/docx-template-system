@@ -98,16 +98,16 @@ export function FieldMappingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-[rgb(255_255_255_/_0.08)] bg-[#191a1b] text-[#f7f8f8] sm:max-w-[560px]">
+      <DialogContent className="border-border bg-popover text-popover-foreground sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle className="font-[510] tracking-[-0.13px]">字段映射配置</DialogTitle>
-          <DialogDescription className="text-[#8a8f98]">
+          <DialogDescription className="text-muted-foreground">
             配置模板占位符到数据表字段的映射关系
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-4">
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-2 text-sm font-[510] text-[#8a8f98]">
+          <div className="grid grid-cols-[1fr_auto_1fr] gap-2 text-sm font-[510] text-muted-foreground">
             <span>模板占位符</span>
             <span></span>
             <span>数据表字段</span>
@@ -120,17 +120,17 @@ export function FieldMappingDialog({
             return (
               <div
                 key={ph.key}
-                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-md border border-[rgb(255_255_255_/_0.06)] bg-[rgb(255_255_255_/_0.02)] p-2.5"
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-md border border-border-subtle bg-muted p-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-mono text-[#d0d6e0]">{ph.key}</span>
+                  <span className="text-sm font-mono text-text-secondary">{ph.key}</span>
                   {ph.required && (
                     <Badge variant="destructive" className="text-xs">
                       必填
                     </Badge>
                   )}
                 </div>
-                <span className="text-[#8a8f98]">&rarr;</span>
+                <span className="text-muted-foreground">&rarr;</span>
                 <div className="flex items-center gap-2">
                   <Select
                     value={currentValue || ""}

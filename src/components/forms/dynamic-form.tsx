@@ -171,14 +171,31 @@ export function DynamicForm({
     }
   };
 
+  // 校验失败时滚动到第一个出错字段并尝试聚焦其输入框
+  const focusFirstInvalid = (errs: Record<string, string>) => {
+    const firstKey = sorted.find((ph) => errs[ph.key])?.key;
+    if (!firstKey) return;
+    document
+      .getElementById(`field-${firstKey}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // TEXT/TEXTAREA 的输入框 id 即字段 key；TABLE/CHOICE 无对应输入框，仅滚动定位
+    document.getElementById(firstKey)?.focus({ preventScroll: true });
+  };
+
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
     for (const ph of sorted) {
-      // Skip TABLE type - no validation needed for table data
-      if (ph.inputType === "TABLE") continue;
       if (!ph.required) continue;
 
       const value = formData[ph.key];
+      if (ph.inputType === "TABLE") {
+        // 明细表：必填时至少填写一行
+        if (!Array.isArray(value) || value.length === 0) {
+          newErrors[ph.key] = `${ph.label}不能为空`;
+        }
+        continue;
+      }
+
       if (ph.inputType === "CHOICE_MULTI") {
         if (!Array.isArray(value) || value.length === 0) {
           newErrors[ph.key] = `${ph.label}不能为空`;
@@ -191,12 +208,15 @@ export function DynamicForm({
       }
     }
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    if (Object.keys(newErrors).length > 0) {
+      focusFirstInvalid(newErrors);
+      return false;
+    }
+    return true;
   };
 
   const handleSaveDraft = async () => {
-    if (!validate()) return;
-
+    // 草稿允许半填：不做必填校验（只有「确认生成」才校验）
     setSaving(true);
     try {
       const url = draftId ? `/api/drafts/${draftId}` : "/api/drafts";
@@ -249,7 +269,10 @@ export function DynamicForm({
               serverErrors[detail.key] = detail.message;
             }
           }
-          if (Object.keys(serverErrors).length > 0) setErrors(serverErrors);
+          if (Object.keys(serverErrors).length > 0) {
+            setErrors(serverErrors);
+            focusFirstInvalid(serverErrors);
+          }
         }
         toast.error(details?.[0]?.message || data?.error?.message || "创建记录失败");
         return;
@@ -289,7 +312,7 @@ export function DynamicForm({
         <CardContent>
           <div className="space-y-4">
             {sorted.map((ph) => (
-              <div key={ph.key} className="space-y-2">
+              <div key={ph.key} id={`field-${ph.key}`} className="space-y-2">
                 <Label htmlFor={ph.key} className="text-sm font-medium">
                   {ph.label}
                   {ph.required && (

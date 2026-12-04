@@ -128,7 +128,7 @@ export default async function TemplateDetailPage({
                 href={`/templates/${template.id}/edit`}
               >
                 <Pencil className="h-4 w-4" />
-                <span className="hidden sm:inline">编辑</span>
+                <span className="sr-only sm:not-sr-only">编辑</span>
               </LinkButton>
             )}
             {/* DOWNLOAD 型发布入口（不走 wizard，需在详情页发布） */}
@@ -150,14 +150,14 @@ export default async function TemplateDetailPage({
                   href={`/templates/${template.id}/batch`}
                 >
                   <Files className="h-4 w-4" />
-                  <span className="hidden sm:inline">批量生成</span>
+                  <span className="sr-only sm:not-sr-only">批量生成</span>
                 </LinkButton>
                 <LinkButton
                   size="sm"
                   href={`/templates/${template.id}/fill`}
                 >
                   <PenLine className="h-4 w-4" />
-                  <span className="hidden sm:inline">填写表单</span>
+                  <span className="sr-only sm:not-sr-only">填写表单</span>
                 </LinkButton>
               </>
             )}

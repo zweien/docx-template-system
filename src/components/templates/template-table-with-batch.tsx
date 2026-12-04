@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2, Pencil, Eye, FileText, ArrowRight } from "lucide-react";
@@ -297,7 +298,12 @@ export function TemplateTableWithBatch({
                   )}
                 </TableCell>
                 <TableCell className="font-[510] text-foreground">
-                  {template.name}
+                  <Link
+                    href={`/templates/${template.id}`}
+                    className="hover:text-primary hover:underline"
+                  >
+                    {template.name}
+                  </Link>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {template.currentVersion ? `v${template.currentVersion.version}` : "—"}

@@ -3,10 +3,12 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText, FileOutput, Search } from "lucide-react";
 import { PageHeader, EmptyState } from "@/components/shared";
+import { cn } from "@/lib/utils";
 
 interface TemplateItem {
   id: string;
@@ -30,6 +32,25 @@ export function GeneratePageClient({ templates, categories, allTags }: GenerateP
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [highlightTemplateId, setHighlightTemplateId] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const templateIdParam = searchParams.get("templateId");
+
+  // 首页「继续」入口带 templateId：滚动到对应模板卡片并短暂高亮
+  useEffect(() => {
+    if (!templateIdParam) return;
+    setHighlightTemplateId(templateIdParam);
+    const scrollTimer = setTimeout(() => {
+      document
+        .getElementById(`template-card-${templateIdParam}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 100);
+    const clearTimer = setTimeout(() => setHighlightTemplateId(null), 2500);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [templateIdParam]);
 
   // Handle ESC key to close lightbox
   useEffect(() => {
@@ -142,8 +163,13 @@ export function GeneratePageClient({ templates, categories, allTags }: GenerateP
       ) : filtered.length === 0 ? null : (
         <div id="template-list" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((t) => (
-            <Link key={t.id} href={`/templates/${t.id}/fill`}>
-              <Card className="transition-colors hover:bg-accent cursor-pointer">
+            <Link key={t.id} id={`template-card-${t.id}`} href={`/templates/${t.id}/fill`}>
+              <Card
+                className={cn(
+                  "transition-colors hover:bg-accent cursor-pointer",
+                  highlightTemplateId === t.id && "ring-2 ring-primary"
+                )}
+              >
                 <CardContent className="flex items-stretch gap-4 p-4">
                   {/* 左侧：模板信息 */}
                   <div className="flex flex-col justify-center min-w-0 flex-1 gap-1.5">

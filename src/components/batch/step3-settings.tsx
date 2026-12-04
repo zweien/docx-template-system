@@ -80,7 +80,7 @@ export function Step3Settings({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-medium">生成设置</h2>
-        <p className="text-zinc-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           配置文件名格式和输出方式
         </p>
       </div>
@@ -100,7 +100,7 @@ export function Step3Settings({
           {patternError && (
             <p className="text-sm text-red-500">{patternError}</p>
           )}
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             使用 {"{{变量名}}"} 插入数据字段值，使用 {"{{_index}}"} 插入序号
           </p>
         </div>
@@ -108,7 +108,7 @@ export function Step3Settings({
         {/* 可用变量 */}
         {availableVariables.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-zinc-500">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Info className="h-4 w-4" />
               可用变量（点击插入）
             </div>
@@ -117,7 +117,7 @@ export function Step3Settings({
                 <Badge
                   key={variable}
                   variant="outline"
-                  className="cursor-pointer hover:bg-zinc-100 transition-colors"
+                  className="cursor-pointer hover:bg-muted transition-colors"
                   onClick={() => insertVariable(variable)}
                 >
                   {"{{"} {variable} {"}}"}
@@ -125,7 +125,7 @@ export function Step3Settings({
               ))}
               <Badge
                 variant="secondary"
-                className="cursor-pointer hover:bg-zinc-200 transition-colors"
+                className="cursor-pointer hover:bg-surface-hover transition-colors"
                 onClick={() => insertVariable("_index")}
               >
                 {"{{"} _index {"}}"}
@@ -149,7 +149,7 @@ export function Step3Settings({
               <label htmlFor="download" className="font-medium cursor-pointer">
                 下载 ZIP 压缩包
               </label>
-              <p className="text-sm text-zinc-500 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 将所有生成的文档打包为 ZIP 文件下载
               </p>
             </div>
@@ -160,7 +160,7 @@ export function Step3Settings({
               <label htmlFor="save" className="font-medium cursor-pointer">
                 保存到记录
               </label>
-              <p className="text-sm text-zinc-500 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 将生成的文档保存到对应的数据记录中，可在记录详情中查看和下载
               </p>
             </div>

@@ -241,6 +241,7 @@ export function RecordTableWithBatch({ records, isAdmin }: RecordTableProps) {
                     {record.status === "COMPLETED" && record.fileName && (
                       <a
                         href={`/api/records/${record.id}/download`}
+                        aria-label={`下载 ${record.fileName}`}
                         className="inline-flex items-center gap-1 px-2 py-1 text-xs font-[510] text-foreground/90 transition-colors hover:text-foreground"
                       >
                         <Download className="h-3.5 w-3.5" />

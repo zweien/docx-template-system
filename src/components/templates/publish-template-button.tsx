@@ -47,7 +47,7 @@ export function PublishTemplateButton({ templateId }: { templateId: string }) {
       ) : (
         <Check className="h-4 w-4" />
       )}
-      <span className="hidden sm:inline">
+      <span className="sr-only sm:not-sr-only">
         {publishing ? "发布中..." : "发布"}
       </span>
     </Button>

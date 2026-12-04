@@ -146,6 +146,7 @@ export function TagMultiSelect({ value, onChange }: TagMultiSelectProps) {
           <Button
             size="icon-xs"
             variant="outline"
+            aria-label="新建标签"
             onClick={createTag}
             disabled={!newTagName.trim() || creating}
           >

@@ -139,7 +139,7 @@ export function DataTableLink({
   // 边界情况：模板没有占位符
   if (placeholders.length === 0) {
     return (
-      <div className="py-2 text-sm text-[#8a8f98]">
+      <div className="py-2 text-sm text-muted-foreground">
         模板没有占位符，无需配置字段映射
       </div>
     );
@@ -147,8 +147,8 @@ export function DataTableLink({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 rounded-md border border-[rgb(255_255_255_/_0.06)] bg-[rgb(255_255_255_/_0.02)] p-3">
-        <span className="shrink-0 text-sm font-[510] text-[#d0d6e0]">关联数据表：</span>
+      <div className="flex items-center gap-3 rounded-md border border-border-subtle bg-muted p-3">
+        <span className="shrink-0 text-sm font-[510] text-text-secondary">关联数据表：</span>
         {selectedTableId && dataTable ? (
           <div className="flex items-center gap-2">
             <Badge variant="secondary">{dataTable.name}</Badge>
@@ -202,8 +202,8 @@ export function DataTableLink({
       </div>
 
       {selectedTableId && (
-        <div className="flex items-center gap-3 rounded-md border border-[rgb(255_255_255_/_0.06)] bg-[rgb(255_255_255_/_0.02)] p-3">
-          <span className="text-sm text-[#8a8f98]">
+        <div className="flex items-center gap-3 rounded-md border border-border-subtle bg-muted p-3">
+          <span className="text-sm text-muted-foreground">
             字段映射：
             {fieldsLoading ? (
               <Loader2 className="h-3 w-3 animate-spin inline ml-1" />

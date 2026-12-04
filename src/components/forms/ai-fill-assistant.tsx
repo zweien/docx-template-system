@@ -287,6 +287,8 @@ export function AiFillAssistant({
       {/* Floating button */}
       <Button
         size="icon"
+        aria-label="AI 填充助手"
+        title="AI 填充助手"
         className={cn(
           "fixed top-20 right-6 z-50 rounded-full size-12 shadow-lg transition-transform",
           open && "scale-0"
@@ -346,7 +348,12 @@ export function AiFillAssistant({
                   )}
                 </div>
               )}
-              <Button variant="ghost" size="icon-xs" onClick={() => setOpen(false)}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="关闭助手"
+                onClick={() => setOpen(false)}
+              >
                 <X className="size-4" />
               </Button>
             </div>
@@ -408,10 +415,10 @@ export function AiFillAssistant({
                       <div className="flex items-center gap-1">
                         <span className="font-medium">{labelForKey(key)}</span>
                         {toComparableValue(value) === (currentValues[key] ?? "") && (
-                          <span className="text-emerald-600 text-[10px]">已是最新</span>
+                          <span className="text-success text-[10px]">已是最新</span>
                         )}
                         {hasExistingValue(key) && (
-                          <span className="text-amber-500 text-[10px]">覆盖</span>
+                          <span className="text-warning text-[10px]">覆盖</span>
                         )}
                       </div>
                       <div className="text-muted-foreground truncate">{Array.isArray(value) ? value.join(", ") : value}</div>
@@ -432,7 +439,7 @@ export function AiFillAssistant({
           )}
 
           {lastAppliedCount > 0 && (
-            <div className="border-t px-4 py-2 text-xs text-green-600 text-center">
+            <div className="border-t px-4 py-2 text-xs text-success text-center">
               本次已填充 {lastAppliedCount} 个字段
             </div>
           )}
@@ -457,6 +464,7 @@ export function AiFillAssistant({
               <Button
                 size="icon"
                 className="shrink-0 size-9"
+                aria-label="发送"
                 onClick={handleSend}
                 disabled={loading || !input.trim()}
               >

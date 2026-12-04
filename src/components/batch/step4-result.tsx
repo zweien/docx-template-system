@@ -30,13 +30,13 @@ export function Step4Result({
       <div className="space-y-6">
         <div>
           <h2 className="text-lg font-medium">正在生成文档...</h2>
-          <p className="text-zinc-500 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             请稍候，正在处理您的请求
           </p>
         </div>
         <div className="flex flex-col items-center justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
-          <p className="text-zinc-500">生成中，请勿关闭页面...</p>
+          <p className="text-muted-foreground">生成中，请勿关闭页面...</p>
         </div>
       </div>
     );
@@ -47,11 +47,11 @@ export function Step4Result({
       <div className="space-y-6">
         <div>
           <h2 className="text-lg font-medium text-red-600">生成失败</h2>
-          <p className="text-zinc-500 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             文档生成过程中发生错误
           </p>
         </div>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+        <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
           <p className="text-red-600">{error}</p>
         </div>
         <div className="flex justify-end pt-6 border-t">
@@ -66,7 +66,7 @@ export function Step4Result({
   if (!result) {
     return (
       <div className="space-y-6">
-        <div className="text-center py-12 text-zinc-500">
+        <div className="text-center py-12 text-muted-foreground">
           无生成结果
         </div>
         <div className="flex justify-end pt-6 border-t">
@@ -95,7 +95,7 @@ export function Step4Result({
           <h2 className="text-lg font-medium">
             {result.success ? "生成完成" : "生成完成（部分失败）"}
           </h2>
-          <p className="text-zinc-500 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             文档批量生成已完成
           </p>
         </div>
@@ -108,16 +108,16 @@ export function Step4Result({
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-muted rounded-lg p-4 text-center">
           <div className="text-2xl font-bold text-foreground">{totalCount}</div>
-          <div className="text-sm text-zinc-500">总记录数</div>
+          <div className="text-sm text-muted-foreground">总记录数</div>
         </div>
-        <div className="bg-green-50 rounded-lg p-4 text-center">
+        <div className="bg-success/10 rounded-lg p-4 text-center">
           <div className="flex items-center justify-center gap-1">
             <CheckCircle className="h-5 w-5 text-green-600" />
             <span className="text-2xl font-bold text-green-600">{successCount}</span>
           </div>
           <div className="text-sm text-green-600">成功</div>
         </div>
-        <div className="bg-red-50 rounded-lg p-4 text-center">
+        <div className="bg-destructive/10 rounded-lg p-4 text-center">
           <div className="flex items-center justify-center gap-1">
             <XCircle className="h-5 w-5 text-red-600" />
             <span className="text-2xl font-bold text-red-600">{failedCount}</span>
@@ -147,7 +147,7 @@ export function Step4Result({
                 className="flex items-center justify-between p-3"
               >
                 <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-zinc-400" />
+                  <FileText className="h-4 w-4 text-text-dim" />
                   <span className="text-sm">{record.fileName}</span>
                 </div>
                 <Badge variant="secondary" className="text-xs">

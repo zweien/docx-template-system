@@ -121,7 +121,7 @@ export function Step2FieldMapping({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-medium">字段映射</h2>
-        <p className="text-zinc-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           将模板占位符映射到数据表字段
         </p>
       </div>
@@ -144,7 +144,7 @@ export function Step2FieldMapping({
 
       {/* 错误提示 */}
       {errors.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+        <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
           <div className="flex items-center gap-2 text-red-600 font-medium mb-2">
             <AlertCircle className="h-4 w-4" />
             请完成以下必填字段的映射
@@ -158,7 +158,7 @@ export function Step2FieldMapping({
       )}
 
       {isLoading ? (
-        <div className="text-center py-8 text-zinc-500">加载中...</div>
+        <div className="text-center py-8 text-muted-foreground">加载中...</div>
       ) : (
         /* 映射表格 */
         <div className="border rounded-lg divide-y">
@@ -175,12 +175,12 @@ export function Step2FieldMapping({
                       <Badge variant="destructive" className="text-xs">必填</Badge>
                     )}
                   </div>
-                  <span className="text-xs text-zinc-400 font-mono">
+                  <span className="text-xs text-text-dim font-mono">
                     {"{{"} {placeholder.key} {"}}"}
                   </span>
                 </div>
 
-                <div className="text-zinc-400">→</div>
+                <div className="text-text-dim">→</div>
 
                 <div className="flex-1">
                   <Select

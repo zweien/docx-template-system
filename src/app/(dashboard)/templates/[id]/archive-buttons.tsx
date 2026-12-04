@@ -47,7 +47,7 @@ export function ArchiveTemplateButton({ templateId }: { templateId: string }) {
       ) : (
         <Archive className="h-4 w-4" />
       )}
-      <span className="hidden sm:inline">
+      <span className="sr-only sm:not-sr-only">
         {archiving ? "归档中..." : "归档"}
       </span>
     </Button>
@@ -95,7 +95,7 @@ export function UnarchiveTemplateButton({ templateId }: { templateId: string }) 
       ) : (
         <ArchiveRestore className="h-4 w-4" />
       )}
-      <span className="hidden sm:inline">
+      <span className="sr-only sm:not-sr-only">
         {unarchiving ? "恢复中..." : "取消归档"}
       </span>
     </Button>

@@ -34,7 +34,7 @@ export function StepIndicator({ current, total, labels = DEFAULT_LABELS }: StepI
             </div>
             <span
               className={cn(
-                "ml-2 text-sm hidden sm:inline",
+                "ml-2 text-sm sr-only sm:not-sr-only",
                 isCurrent ? "text-foreground font-medium" : "text-muted-foreground"
               )}
             >

@@ -3,7 +3,6 @@
 import { useState, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Eye, Maximize2, Minimize2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -69,12 +68,10 @@ export function DocxPreviewDialog({
 
   const handleStateChange = useCallback(
     (state: { loading: boolean; ready: boolean; error: unknown | null }) => {
-      // 失败优先处理
+      // 失败优先处理：保持弹窗打开，展示内联错误与重试入口
       if (state.error) {
         setLoading(false);
         setErrored(true);
-        toast.error("预览加载失败");
-        setOpen(false);
         return;
       }
       if (state.ready) {
@@ -87,6 +84,13 @@ export function DocxPreviewDialog({
     },
     []
   );
+
+  // 重试会卸载并重新挂载 FileViewer，触发重新加载
+  const handleRetry = useCallback(() => {
+    renderedRef.current = false;
+    setLoading(true);
+    setErrored(false);
+  }, []);
 
   return (
     <Dialog
@@ -139,7 +143,29 @@ export function DocxPreviewDialog({
               正在加载预览...
             </div>
           )}
-          {!errored && (
+          {errored ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/60 text-sm text-muted-foreground">
+              <span>预览加载失败</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handleRetry}>
+                  重试
+                </Button>
+                {url && (
+                  <Button
+                    nativeButton={false}
+                    render={<a href={url} download={filename} />}
+                    size="sm"
+                    variant="outline"
+                  >
+                    直接下载
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                  关闭
+                </Button>
+              </div>
+            </div>
+          ) : (
             <FileViewer
               url={previewUrl}
               filename={filename}

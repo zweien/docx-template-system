@@ -674,12 +674,13 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
                       <img src={screenshotPreview} alt="截图预览" className="mx-auto max-h-32 object-contain" />
                       <button
                         type="button"
+                        aria-label="移除截图"
                         onClick={(e) => {
                           e.stopPropagation();
                           setScreenshot(null);
                           setScreenshotPreview(null);
                         }}
-                        className="absolute -top-2 -right-2 rounded-full bg-destructive p-1 text-white"
+                        className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
                       >
                         ×
                       </button>
@@ -689,13 +690,14 @@ export function TemplateWizard({ templateId }: TemplateWizardProps) {
                       <img src={existingScreenshot} alt="当前截图" className="mx-auto max-h-32 object-contain" />
                       <button
                         type="button"
+                        aria-label="移除当前截图"
                         onClick={(e) => {
                           e.stopPropagation();
                           setExistingScreenshot(null);
                           setScreenshotPreview(null);
                           setScreenshot(null);
                         }}
-                        className="absolute -top-2 -right-2 rounded-full bg-destructive p-1 text-white"
+                        className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
                       >
                         ×
                       </button>

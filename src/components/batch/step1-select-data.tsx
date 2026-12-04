@@ -179,7 +179,7 @@ export function Step1SelectData({
 
   const formatCellValue = (field: DataFieldItem, value: unknown): React.ReactNode => {
     if (value === null || value === undefined || value === "") {
-      return <span className="text-zinc-400">-</span>;
+      return <span className="text-text-dim">-</span>;
     }
 
     switch (field.type) {
@@ -221,7 +221,7 @@ export function Step1SelectData({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-medium">选择数据源</h2>
-        <p className="text-zinc-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           选择数据表并勾选需要生成文档的数据记录
         </p>
       </div>
@@ -282,7 +282,7 @@ export function Step1SelectData({
                 }}
               />
             </div>
-            <div className="text-sm text-zinc-500 shrink-0">
+            <div className="text-sm text-muted-foreground shrink-0">
               已选择 <span className="font-medium text-foreground">{selectedRecordIds.length}</span> 条记录
             </div>
           </div>
@@ -343,7 +343,7 @@ export function Step1SelectData({
 
           {/* 分页 */}
           {records && records.totalPages > 1 && (
-            <div className="flex items-center justify-between text-sm text-zinc-500">
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>共 {records.total} 条记录</span>
               <div className="flex gap-2">
                 <Button

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { DynamicForm } from "@/components/forms/dynamic-form";
 import { ScreenshotViewer } from "@/components/templates/screenshot-viewer";
@@ -26,6 +26,11 @@ export default async function FillPage({
 
   if (!template || template.status !== "PUBLISHED") {
     notFound();
+  }
+
+  // 文件下载型模板没有可填写的表单，引导回模板详情页下载文件
+  if (template.deliveryMode === "DOWNLOAD") {
+    redirect(`/templates/${id}`);
   }
 
   let initialData: Record<string, unknown> | undefined;

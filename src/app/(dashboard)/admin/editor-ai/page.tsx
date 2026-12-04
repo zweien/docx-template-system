@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageHeader, Breadcrumbs, EmptyState, ContentCard } from "@/components/shared";
 import { AdminModelManager } from "@/components/agent2/admin-model-manager";
 import { toast } from "sonner";
@@ -360,22 +361,43 @@ export default function EditorAIAdminPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleToggle(action)}
-                          disabled={
-                            togglingId === action.id || action.isBuiltIn
-                          }
-                        >
-                          {togglingId === action.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : action.enabled ? (
-                            <Power className="h-4 w-4 text-green-600" />
-                          ) : (
-                            <PowerOff className="h-4 w-4 text-muted-foreground" />
-                          )}
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <span className="inline-flex">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleToggle(action)}
+                                  disabled={
+                                    togglingId === action.id || action.isBuiltIn
+                                  }
+                                  aria-label={
+                                    action.enabled
+                                      ? `停用 ${action.name}`
+                                      : `启用 ${action.name}`
+                                  }
+                                  className={action.isBuiltIn ? "pointer-events-none" : undefined}
+                                >
+                                  {togglingId === action.id ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : action.enabled ? (
+                                    <Power className="h-4 w-4 text-success" />
+                                  ) : (
+                                    <PowerOff className="h-4 w-4 text-muted-foreground" />
+                                  )}
+                                </Button>
+                              </span>
+                            }
+                          />
+                          <TooltipContent>
+                            {action.isBuiltIn
+                              ? "内置操作由系统维护，不能停用"
+                              : action.enabled
+                                ? `停用「${action.name}」`
+                                : `启用「${action.name}」`}
+                          </TooltipContent>
+                        </Tooltip>
                       </td>
                       <td className="px-4 py-3">
                         {action.isBuiltIn && (
@@ -387,6 +409,8 @@ export default function EditorAIAdminPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`编辑 ${action.name}`}
+                            title={`编辑 ${action.name}`}
                             onClick={() => openEditDialog(action)}
                             disabled={action.isBuiltIn}
                           >
@@ -395,6 +419,8 @@ export default function EditorAIAdminPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`删除 ${action.name}`}
+                            title={`删除 ${action.name}`}
                             onClick={() => {
                               setDeletingAction(action);
                               setDeleteDialogOpen(true);
@@ -544,6 +570,7 @@ export default function EditorAIAdminPage() {
               <div className="space-y-2">
                 <Label htmlFor="action-category">分类</Label>
                 <Select
+                  items={CATEGORY_LABELS}
                   value={formData.category}
                   onValueChange={(v) =>
                     v && setFormData({ ...formData, category: v as Category })
@@ -564,6 +591,7 @@ export default function EditorAIAdminPage() {
               <div className="space-y-2">
                 <Label htmlFor="action-scope">范围</Label>
                 <Select
+                  items={SCOPE_LABELS}
                   value={formData.scope}
                   onValueChange={(v) =>
                     v && setFormData({ ...formData, scope: v as Scope })

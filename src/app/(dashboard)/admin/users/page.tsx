@@ -72,6 +72,13 @@ interface UsersResponse {
   };
 }
 
+// Base UI 的 Select 依据 items 解析选中项的显示文案，缺失时闭合状态下会直接显示原始值
+const ROLE_ITEMS = {
+  all: "全部角色",
+  ADMIN: "管理员",
+  USER: "普通用户",
+};
+
 export default function UsersPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -266,7 +273,7 @@ export default function UsersPage() {
             className="pl-9"
           />
         </div>
-        <Select value={roleFilter} onValueChange={(v) => v && setRoleFilter(v)}>
+        <Select items={ROLE_ITEMS} value={roleFilter} onValueChange={(v) => v && setRoleFilter(v)}>
           <SelectTrigger className="w-full sm:w-[140px]">
             <SelectValue placeholder="角色筛选" />
           </SelectTrigger>
@@ -350,6 +357,8 @@ export default function UsersPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`编辑用户 ${user.name}`}
+                            title={`编辑用户 ${user.name}`}
                             onClick={() => openEditDialog(user)}
                           >
                             <Pencil className="h-4 w-4" />
@@ -357,6 +366,8 @@ export default function UsersPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`删除用户 ${user.name}`}
+                            title={`删除用户 ${user.name}`}
                             onClick={() => {
                               setDeletingUser(user);
                               setDeleteDialogOpen(true);
@@ -442,6 +453,8 @@ export default function UsersPage() {
           <Button
             variant="outline"
             size="icon"
+            aria-label="上一页"
+            title="上一页"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
           >
@@ -453,6 +466,8 @@ export default function UsersPage() {
           <Button
             variant="outline"
             size="icon"
+            aria-label="下一页"
+            title="下一页"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
           >
@@ -490,6 +505,7 @@ export default function UsersPage() {
             <div className="space-y-2">
               <Label htmlFor="role">角色</Label>
               <Select
+                items={ROLE_ITEMS}
                 value={formData.role}
                 onValueChange={(value) =>
                   value && setFormData({ ...formData, role: value as "USER" | "ADMIN" })

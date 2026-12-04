@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpen, Bot, Download, FileCode, FilePenLine } from "lucide-react";
-import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import { Button } from "@/components/ui/button";
 
 interface AgentSkillsCardProps {
@@ -30,27 +30,11 @@ const SKILLS = [
 export function AgentSkillsCard({ baseUrl }: AgentSkillsCardProps) {
   const envTemplate = `IDRL_API_URL=${baseUrl}\nIDRL_API_TOKEN=idrl_你的Token`;
 
-  const copyEnv = async () => {
-    // 内网 HTTP 部署下 Clipboard API 可能不可用，退回 execCommand 方案
-    try {
-      await navigator.clipboard.writeText(envTemplate);
-      toast.success("已复制环境变量模板");
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = envTemplate;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const copied = document.execCommand("copy");
-      textarea.remove();
-      if (copied) {
-        toast.success("已复制环境变量模板");
-      } else {
-        toast.error("复制失败，请手动选中代码框中的文本复制");
-      }
-    }
-  };
+  const copyEnv = () =>
+    copyToClipboard(envTemplate, {
+      success: "已复制环境变量模板",
+      error: "复制失败，请手动选中代码框中的文本复制",
+    });
 
   return (
     <div>

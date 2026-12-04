@@ -11,6 +11,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, Breadcrumbs } from "@/components/shared";
 
@@ -53,6 +61,9 @@ const actionLabels: Record<string, string> = {
 
 const actionOptions = Object.entries(actionLabels);
 
+// Base UI 的 Select 依据 items 解析选中项的显示文案，缺失时闭合状态下会直接显示原始值
+const actionFilterItems = { "": "全部", ...Object.fromEntries(actionOptions) };
+
 function getBadgeVariant(action: string): "default" | "secondary" | "destructive" | "outline" {
   if (action.endsWith("_DELETE") || action === "API_TOKEN_REVOKE") return "destructive";
   if (action.endsWith("_CREATE")) return "default";
@@ -70,6 +81,11 @@ const targetTypeLabels: Record<string, string> = {
   ApiToken: "API令牌",
   ReportTemplate: "报告模板",
   ReportDraft: "报告草稿",
+};
+
+const targetTypeFilterItems = {
+  "": "全部",
+  ...Object.fromEntries(Object.entries(targetTypeLabels)),
 };
 
 interface AuditLogItem {
@@ -114,6 +130,8 @@ export default function AuditLogsPage() {
   const [endDate, setEndDate] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const dateRangeInvalid = Boolean(startDate && endDate && startDate > endDate);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -121,8 +139,9 @@ export default function AuditLogsPage() {
       if (searchUser) params.set("userId", searchUser);
       if (filterAction) params.set("action", filterAction);
       if (filterTargetType) params.set("targetType", filterTargetType);
-      if (startDate) params.set("startDate", startDate);
-      if (endDate) params.set("endDate", endDate);
+      // 起止日期倒挂时不下发日期过滤，并给出提示
+      if (startDate && !dateRangeInvalid) params.set("startDate", startDate);
+      if (endDate && !dateRangeInvalid) params.set("endDate", endDate);
 
       const res = await fetch(`/api/audit-logs?${params}`);
       const data: AuditLogResponse = await res.json();
@@ -135,7 +154,7 @@ export default function AuditLogsPage() {
       /* ignore */
     }
     setLoading(false);
-  }, [page, searchUser, filterAction, filterTargetType, startDate, endDate]);
+  }, [page, searchUser, filterAction, filterTargetType, startDate, endDate, dateRangeInvalid]);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -176,8 +195,9 @@ export default function AuditLogsPage() {
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-3 mb-4">
         <div className="w-48">
-          <label className="text-xs text-muted-foreground">用户</label>
+          <Label htmlFor="filter-user" className="text-xs text-muted-foreground">用户</Label>
           <Input
+            id="filter-user"
             placeholder="搜索用户名/邮箱"
             value={searchUser}
             onChange={(e) => { setSearchUser(e.target.value); setPage(1); }}
@@ -185,34 +205,45 @@ export default function AuditLogsPage() {
           />
         </div>
         <div className="w-40">
-          <label className="text-xs text-muted-foreground">操作类型</label>
-          <select
+          <Label htmlFor="filter-action" className="text-xs text-muted-foreground">操作类型</Label>
+          <Select
+            items={actionFilterItems}
             value={filterAction}
-            onChange={(e) => { setFilterAction(e.target.value); setPage(1); }}
-            className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+            onValueChange={(v) => { setFilterAction(typeof v === "string" ? v : ""); setPage(1); }}
           >
-            <option value="">全部</option>
-            {actionOptions.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
+            <SelectTrigger id="filter-action" className="h-8 w-full text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">全部</SelectItem>
+              {actionOptions.map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="w-36">
-          <label className="text-xs text-muted-foreground">对象类型</label>
-          <select
+          <Label htmlFor="filter-target-type" className="text-xs text-muted-foreground">对象类型</Label>
+          <Select
+            items={targetTypeFilterItems}
             value={filterTargetType}
-            onChange={(e) => { setFilterTargetType(e.target.value); setPage(1); }}
-            className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+            onValueChange={(v) => { setFilterTargetType(typeof v === "string" ? v : ""); setPage(1); }}
           >
-            <option value="">全部</option>
-            {Object.entries(targetTypeLabels).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
+            <SelectTrigger id="filter-target-type" className="h-8 w-full text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">全部</SelectItem>
+              {Object.entries(targetTypeLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="w-36">
-          <label className="text-xs text-muted-foreground">开始日期</label>
+          <Label htmlFor="filter-start" className="text-xs text-muted-foreground">开始日期</Label>
           <Input
+            id="filter-start"
             type="date"
             value={startDate}
             onChange={(e) => { setStartDate(e.target.value); setPage(1); }}
@@ -220,8 +251,9 @@ export default function AuditLogsPage() {
           />
         </div>
         <div className="w-36">
-          <label className="text-xs text-muted-foreground">结束日期</label>
+          <Label htmlFor="filter-end" className="text-xs text-muted-foreground">结束日期</Label>
           <Input
+            id="filter-end"
             type="date"
             value={endDate}
             onChange={(e) => { setEndDate(e.target.value); setPage(1); }}
@@ -232,6 +264,11 @@ export default function AuditLogsPage() {
           <RotateCcw className="size-3 mr-1" /> 重置
         </Button>
       </div>
+      {dateRangeInvalid && (
+        <p className="mb-4 text-sm text-destructive">
+          开始日期不能晚于结束日期，日期筛选暂未生效，请调整后再查询。
+        </p>
+      )}
 
       {/* Table */}
       {loading ? (
@@ -240,7 +277,7 @@ export default function AuditLogsPage() {
         </div>
       ) : (
         <>
-          <div className="rounded-md border overflow-hidden">
+          <div className="rounded-md border overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
@@ -382,6 +419,7 @@ export default function AuditLogsPage() {
                 <Button
                   variant="outline"
                   size="icon-xs"
+                  aria-label="上一页"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
                 >
@@ -390,6 +428,7 @@ export default function AuditLogsPage() {
                 <Button
                   variant="outline"
                   size="icon-xs"
+                  aria-label="下一页"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
                 >

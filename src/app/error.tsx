@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Home, RotateCw } from "lucide-react";
-import Link from "next/link";
+import { Button, LinkButton } from "@/components/ui/button";
 
 export default function GlobalError({
   error,
@@ -22,20 +22,14 @@ export default function GlobalError({
         {error.message || "发生了意外错误，请稍后重试。"}
       </p>
       <div className="mt-6 flex items-center gap-3">
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-[510] text-white transition-colors hover:bg-accent"
-        >
+        <Button onClick={reset} size="lg">
           <RotateCw className="h-4 w-4" />
           重试
-        </button>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-[510] text-muted-foreground transition-colors hover:border-border-hover hover:text-foreground"
-        >
+        </Button>
+        <LinkButton href="/" variant="outline" size="lg">
           <Home className="h-4 w-4" />
           返回首页
-        </Link>
+        </LinkButton>
       </div>
     </div>
   );

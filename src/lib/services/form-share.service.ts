@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { createRecord } from "./data-record.service";
+import { createRecord, validateRecordData } from "./data-record.service";
+import { getTable } from "./data-table.service";
 import { logAudit } from "./audit-log.service";
 import type { FormShareTokenItem, FormViewOptions, ServiceResult } from "@/types/data-table";
 
@@ -11,6 +12,7 @@ const EXCLUDED_PUBLIC_FIELD_TYPES = new Set([
   "SYSTEM_USER",
   "AUTO_NUMBER",
   "FORMULA",
+  "FILE",
 ]);
 
 function mapTokenItem(row: {
@@ -254,8 +256,30 @@ export async function submitPublicForm(
     }
   }
 
+  // 只校验对外展示的字段：表里若有必填的附件（FILE）等站外无法填写的字段，
+  // 留空不应阻断整条链接的提交，附件由站内补填
+  const tableResult = await getTable(config.tableId);
+  if (!tableResult.success) {
+    return {
+      success: false,
+      error: { code: "SUBMIT_FAILED", message: tableResult.error.message },
+    };
+  }
+  const validation = validateRecordData(
+    filteredData,
+    tableResult.data.fields.filter(
+      (f) => !EXCLUDED_PUBLIC_FIELD_TYPES.has(f.type)
+    )
+  );
+  if (!validation.success) {
+    return {
+      success: false,
+      error: { code: "SUBMIT_FAILED", message: validation.error.message },
+    };
+  }
+
   const result = await createRecord(userId, config.tableId, filteredData, {
-    skipRequiredValidation: false,
+    skipRequiredValidation: true,
   });
 
   if (!result.success) {

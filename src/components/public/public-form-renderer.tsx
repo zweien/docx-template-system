@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -86,6 +87,7 @@ export function PublicFormRenderer({ config, token }: PublicFormRendererProps) {
     handleSubmit,
     setValue,
     watch,
+    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -127,7 +129,7 @@ export function PublicFormRenderer({ config, token }: PublicFormRendererProps) {
   if (submitted) {
     return (
       <div className="text-center py-16">
-        <div className="inline-flex items-center justify-center size-16 rounded-full bg-green-100 text-green-600 mb-4">
+        <div className="inline-flex items-center justify-center size-16 rounded-full bg-success/10 text-success mb-4">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="32"
@@ -150,6 +152,7 @@ export function PublicFormRenderer({ config, token }: PublicFormRendererProps) {
             variant="outline"
             className="mt-6"
             onClick={() => {
+              reset();
               setSubmitted(false);
             }}
           >
@@ -293,23 +296,20 @@ function PublicFormField({
                 key={option.label}
                 className="flex items-center gap-1.5 cursor-pointer text-sm"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={checked}
-                  onChange={() => {
-                    const next = checked
-                      ? currentValues.filter((v) => v !== option.label)
-                      : [...currentValues, option.label];
-                    setValue(field.key, next);
+                  onCheckedChange={(next) => {
+                    setValue(
+                      field.key,
+                      next === true
+                        ? [...currentValues, option.label]
+                        : currentValues.filter((v) => v !== option.label)
+                    );
                   }}
-                  className="h-4 w-4 rounded"
                 />
                 <span
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
-                  style={{
-                    backgroundColor: option.color,
-                    color: "var(--fg, inherit)",
-                  }}
+                  style={{ backgroundColor: option.color }}
                 >
                   {option.label}
                 </span>
@@ -353,21 +353,16 @@ function PublicFormField({
     case "BOOLEAN":
       return (
         <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             id={field.key}
             checked={!!watch(field.key)}
-            onChange={(e) => setValue(field.key, e.target.checked)}
-            className="h-4 w-4 rounded"
+            onCheckedChange={(checked) => setValue(field.key, checked === true)}
           />
           <label htmlFor={field.key} className="text-sm text-muted-foreground">
             {watch(field.key) ? "是" : "否"}
           </label>
         </div>
       );
-
-    case "FILE":
-      return <Input {...register(field.key)} placeholder="文件路径" />;
 
     default:
       return (

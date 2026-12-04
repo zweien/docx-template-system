@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Database, RotateCw } from "lucide-react";
-import Link from "next/link";
+import { Button, LinkButton } from "@/components/ui/button";
 
 export default function DataTableError({
   error,
@@ -22,20 +22,14 @@ export default function DataTableError({
         {error.message || "无法加载数据表，请稍后重试。"}
       </p>
       <div className="mt-6 flex items-center gap-3">
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-[510] text-white transition-colors hover:bg-accent"
-        >
+        <Button onClick={reset} size="lg">
           <RotateCw className="h-4 w-4" />
           重试
-        </button>
-        <Link
-          href="/data"
-          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-[510] text-muted-foreground transition-colors hover:border-border-hover hover:text-foreground"
-        >
+        </Button>
+        <LinkButton href="/data" variant="outline" size="lg">
           <Database className="h-4 w-4" />
           返回数据表列表
-        </Link>
+        </LinkButton>
       </div>
     </div>
   );

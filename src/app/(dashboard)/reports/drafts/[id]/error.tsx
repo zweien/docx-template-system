@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, PenLine, RotateCw } from "lucide-react";
-import Link from "next/link";
+import { Button, LinkButton } from "@/components/ui/button";
 
 export default function ReportEditorError({
   error,
@@ -22,20 +22,14 @@ export default function ReportEditorError({
         {error.message || "无法加载报告，请稍后重试。"}
       </p>
       <div className="mt-6 flex items-center gap-3">
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-[510] text-white transition-colors hover:bg-accent"
-        >
+        <Button onClick={reset} size="lg">
           <RotateCw className="h-4 w-4" />
           重试
-        </button>
-        <Link
-          href="/reports/drafts"
-          className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-[510] text-muted-foreground transition-colors hover:border-border-hover hover:text-foreground"
-        >
+        </Button>
+        <LinkButton href="/reports/drafts" variant="outline" size="lg">
           <PenLine className="h-4 w-4" />
           返回报告列表
-        </Link>
+        </LinkButton>
       </div>
     </div>
   );

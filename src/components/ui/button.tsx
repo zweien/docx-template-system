@@ -14,11 +14,11 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground shadow-[inset_0_-1px_0_rgb(0_0_0_/_0.24)] hover:bg-[#828fff]",
         outline:
-          "border-border bg-[rgb(255_255_255_/_0.02)] text-secondary-foreground hover:border-[rgb(255_255_255_/_0.15)] hover:bg-[rgb(255_255_255_/_0.05)]",
+          "border-border bg-muted text-secondary-foreground hover:border-border-hover hover:bg-surface-hover",
         secondary:
-          "border-border bg-[rgb(255_255_255_/_0.04)] text-secondary-foreground hover:bg-[rgb(255_255_255_/_0.06)] aria-expanded:bg-[rgb(255_255_255_/_0.06)]",
+          "border-border bg-secondary text-secondary-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover",
         ghost:
-          "text-secondary-foreground hover:border-[rgb(255_255_255_/_0.1)] hover:bg-[rgb(255_255_255_/_0.04)] hover:text-foreground aria-expanded:bg-[rgb(255_255_255_/_0.04)] aria-expanded:text-foreground",
+          "text-secondary-foreground hover:border-border-hover hover:bg-surface-hover hover:text-foreground aria-expanded:bg-surface-hover aria-expanded:text-foreground",
         destructive:
           "bg-destructive text-destructive-foreground shadow-[inset_0_-1px_0_rgb(0_0_0_/_0.18)] hover:bg-[rgb(220_38_38_/_0.92)] focus-visible:border-destructive",
         link: "text-primary underline-offset-4 hover:underline",

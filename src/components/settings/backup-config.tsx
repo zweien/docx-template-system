@@ -2,7 +2,27 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Download, Loader2, Play, Trash2, RefreshCw, RotateCcw, Upload } from "lucide-react"
+import { toast } from "sonner"
 
 interface BackupMeta {
   filename: string
@@ -25,6 +45,12 @@ export function BackupConfig() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 待确认的删除/恢复操作
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null)
+  const [pendingUpload, setPendingUpload] = useState<File | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -73,74 +99,95 @@ export function BackupConfig() {
       const data = await res.json()
       if (data.success) {
         await load()
+        toast.success("备份完成")
       } else {
-        alert(data.error?.message || "备份失败")
+        toast.error(data.error?.message || "备份失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "备份失败")
+      toast.error(error instanceof Error ? error.message : "备份失败")
     } finally {
       setRunning(false)
     }
   }
 
-  const handleDelete = async (filename: string) => {
-    if (!confirm(`确定删除备份 ${filename}？`)) return
-    await fetch("/api/admin/data-tables/backup", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename }),
-    })
-    load()
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      const res = await fetch("/api/admin/data-tables/backup", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: deleteTarget }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success("备份已删除")
+      } else {
+        toast.error(data.error?.message || "删除备份失败")
+      }
+      load()
+    } catch {
+      toast.error("删除备份失败")
+    } finally {
+      setDeleting(false)
+      setDeleteTarget(null)
+    }
   }
 
   const handleDownload = (filename: string) => {
     window.open(`/api/admin/data-tables/backup/${encodeURIComponent(filename)}`, "_blank")
   }
 
-  const handleRestore = async (filename: string) => {
-    if (!confirm(`确定从 ${filename} 恢复数据？\n\n这将删除当前所有数据表中的记录，并用备份数据替换。`)) return
-    setRestoring(filename)
+  const handleRestore = async () => {
+    if (!restoreTarget) return
+    setRestoring(restoreTarget)
     try {
       const res = await fetch("/api/admin/data-tables/backup", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename }),
+        body: JSON.stringify({ filename: restoreTarget }),
       })
       const data = await res.json()
       if (data.success) {
         const { tablesProcessed, recordsRestored, skippedTables } = data.data
         let msg = `恢复成功：处理 ${tablesProcessed} 个表，恢复 ${recordsRestored} 条记录`
         if (skippedTables.length > 0) {
-          msg += `\n跳过的表（不存在）：${skippedTables.join(", ")}`
+          msg += `；跳过的表（不存在）：${skippedTables.join("、")}`
         }
-        alert(msg)
+        toast.success(msg)
+        await load()
       } else {
-        alert(data.error?.message || "恢复失败")
+        toast.error(data.error?.message || "恢复失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "恢复失败")
+      toast.error(error instanceof Error ? error.message : "恢复失败")
     } finally {
       setRestoring(null)
+      setRestoreTarget(null)
     }
   }
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
     if (!file.name.endsWith(".zip")) {
-      alert("请上传 .zip 格式的备份文件")
+      toast.error("请上传 .zip 格式的备份文件")
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
       return
     }
 
-    if (!confirm(`确定从上传的文件 ${file.name} 恢复数据？\n\n这将删除当前所有数据表中的记录，并用备份数据替换。`)) {
-      return
-    }
+    setPendingUpload(file)
+  }
 
+  const handleUploadRestore = async () => {
+    if (!pendingUpload) return
     setUploading(true)
     try {
       const formData = new FormData()
-      formData.append("file", file)
+      formData.append("file", pendingUpload)
 
       const res = await fetch("/api/admin/data-tables/backup", {
         method: "PUT",
@@ -154,16 +201,18 @@ export function BackupConfig() {
           msg += `，恢复 ${filesRestored} 个附件`
         }
         if (skippedTables.length > 0) {
-          msg += `\n跳过的表（不存在）：${skippedTables.join(", ")}`
+          msg += `；跳过的表（不存在）：${skippedTables.join("、")}`
         }
-        alert(msg)
+        toast.success(msg)
+        await load()
       } else {
-        alert(data.error?.message || "恢复失败")
+        toast.error(data.error?.message || "恢复失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "恢复失败")
+      toast.error(error instanceof Error ? error.message : "恢复失败")
     } finally {
       setUploading(false)
+      setPendingUpload(null)
       if (fileInputRef.current) {
         fileInputRef.current.value = ""
       }
@@ -199,24 +248,31 @@ export function BackupConfig() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <select
+            <Select
+              items={scheduleLabels}
               value={config.schedule}
-              onChange={(e) => saveConfig({ schedule: e.target.value as BackupConfig["schedule"] })}
-              disabled={saving}
-              className="h-8 rounded-md border bg-background px-2 text-sm"
+              onValueChange={(v) =>
+                v && saveConfig({ schedule: v as BackupConfig["schedule"] })
+              }
             >
-              <option value="daily">每天</option>
-              <option value="weekly">每周</option>
-              <option value="monthly">每月</option>
-            </select>
-            <Button
-              variant={config.enabled ? "default" : "outline"}
-              size="sm"
-              onClick={() => saveConfig({ enabled: !config.enabled })}
+              <SelectTrigger className="h-8 w-24 text-sm" aria-label="备份频率">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(scheduleLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Switch
+              id="backup-enabled"
+              checked={config.enabled}
+              onCheckedChange={(checked) => saveConfig({ enabled: checked === true })}
               disabled={saving}
-            >
-              {config.enabled ? "已启用" : "启用"}
-            </Button>
+            />
+            <Label htmlFor="backup-enabled" className="text-sm text-muted-foreground">
+              {config.enabled ? "已启用" : "未启用"}
+            </Label>
           </div>
         </div>
 
@@ -257,22 +313,23 @@ export function BackupConfig() {
                 {formatSize(b.size)} · {new Date(b.createdAt).toLocaleString("zh-CN")}
               </p>
             </div>
-            <Button variant="ghost" size="icon-xs" onClick={() => handleDownload(b.filename)} title="下载">
+            <Button variant="ghost" size="icon-xs" onClick={() => handleDownload(b.filename)} title="下载" aria-label="下载备份">
               <Download className="size-3" />
             </Button>
             <Button
               variant="ghost"
               size="icon-xs"
-              onClick={() => handleRestore(b.filename)}
+              onClick={() => setRestoreTarget(b.filename)}
               disabled={restoring === b.filename}
               title="恢复"
+              aria-label="从此备份恢复数据"
             >
               {restoring === b.filename
                 ? <Loader2 className="size-3 animate-spin" />
                 : <RotateCcw className="size-3" />
               }
             </Button>
-            <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(b.filename)} title="删除">
+            <Button variant="ghost" size="icon-xs" onClick={() => setDeleteTarget(b.filename)} title="删除" aria-label="删除备份">
               <Trash2 className="size-3 text-destructive" />
             </Button>
           </div>
@@ -281,6 +338,82 @@ export function BackupConfig() {
           <p className="text-xs text-muted-foreground text-center py-2">暂无备份</p>
         )}
       </div>
+
+      {/* 删除备份确认 */}
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除备份</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定删除备份「{deleteTarget}」吗？删除后无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 从备份恢复确认：恢复会先删除当前所有数据表中的记录 */}
+      <AlertDialog
+        open={restoreTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRestoreTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>从备份恢复数据</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定从备份「{restoreTarget}」恢复数据吗？这将删除当前所有数据表中的记录，并用备份数据替换，此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRestore} disabled={restoring !== null}>
+              {restoring && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              确认恢复
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 上传备份恢复确认：恢复会先删除当前所有数据表中的记录 */}
+      <AlertDialog
+        open={pendingUpload !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingUpload(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>从上传的备份恢复数据</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定从上传的文件「{pendingUpload?.name}」恢复数据吗？这将删除当前所有数据表中的记录，并用备份数据替换，此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUploadRestore} disabled={uploading}>
+              {uploading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              确认恢复
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

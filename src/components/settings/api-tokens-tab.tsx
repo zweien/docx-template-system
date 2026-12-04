@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,6 +21,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { copyToClipboard } from "@/lib/clipboard";
 import { toast } from "sonner";
 
 interface TokenItem {
@@ -33,6 +45,18 @@ interface TokenItem {
   permission: string;
 }
 
+// Base UI 的 Select 依据 items 解析选中项的显示文案，缺失时闭合状态下会直接显示原始值
+const EXPIRES_IN_ITEMS = {
+  never: "永不过期",
+  "30": "30 天",
+  "90": "90 天",
+};
+
+const PERMISSION_ITEMS = {
+  READ_WRITE: "读写",
+  READ_ONLY: "只读",
+};
+
 export function ApiTokensTab() {
   const { data: _session } = useSession();
   const [tokens, setTokens] = useState<TokenItem[]>([]);
@@ -43,6 +67,11 @@ export function ApiTokensTab() {
   const [tokenName, setTokenName] = useState("");
   const [expiresIn, setExpiresIn] = useState<string>("never");
   const [permission, setPermission] = useState<string>("READ_WRITE");
+  const [creating, setCreating] = useState(false);
+
+  // Revoke confirm dialog state
+  const [revokingToken, setRevokingToken] = useState<TokenItem | null>(null);
+  const [revoking, setRevoking] = useState(false);
 
   // Show token dialog state
   const [showTokenOpen, setShowTokenOpen] = useState(false);
@@ -77,6 +106,7 @@ export function ApiTokensTab() {
       return;
     }
 
+    setCreating(true);
     try {
       const expiresInDays =
         expiresIn === "never"
@@ -113,16 +143,22 @@ export function ApiTokensTab() {
       }
     } catch {
       toast.error("创建 Token 失败");
+    } finally {
+      setCreating(false);
     }
   };
 
-  const handleRevoke = async (id: string) => {
-    if (!confirm("确定要撤销此 Token 吗？撤销后使用此 Token 的请求将被拒绝。")) return;
+  const handleRevoke = async () => {
+    if (!revokingToken) return;
 
+    setRevoking(true);
     try {
-      const res = await fetch(`/api/api-tokens/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/api-tokens/${revokingToken.id}`, {
+        method: "DELETE",
+      });
       if (res.ok) {
         toast.success("Token 已撤销");
+        setRevokingToken(null);
         fetchTokens();
       } else {
         const data = await res.json();
@@ -130,6 +166,8 @@ export function ApiTokensTab() {
       }
     } catch {
       toast.error("撤销 Token 失败");
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -149,15 +187,15 @@ export function ApiTokensTab() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("已复制到剪贴板");
-  };
-
   const formatDate = (date: string | null) => {
     if (!date) return "-";
     return new Date(date).toLocaleString("zh-CN");
   };
+
+  const isExpired = (token: TokenItem) =>
+    !token.isRevoked &&
+    token.expiresAt !== null &&
+    new Date(token.expiresAt) < new Date();
 
   return (
     <div>
@@ -191,7 +229,11 @@ export function ApiTokensTab() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">过期时间</label>
-                <Select value={expiresIn} onValueChange={(value) => setExpiresIn(value ?? "never")}>
+                <Select
+                  items={EXPIRES_IN_ITEMS}
+                  value={expiresIn}
+                  onValueChange={(value) => setExpiresIn(value ?? "never")}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -204,7 +246,11 @@ export function ApiTokensTab() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">权限</label>
-                <Select value={permission} onValueChange={(value) => setPermission(value ?? "READ_WRITE")}>
+                <Select
+                  items={PERMISSION_ITEMS}
+                  value={permission}
+                  onValueChange={(value) => setPermission(value ?? "READ_WRITE")}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -219,7 +265,10 @@ export function ApiTokensTab() {
               <Button variant="outline" onClick={() => setCreateOpen(false)}>
                 取消
               </Button>
-              <Button onClick={handleCreate}>创建</Button>
+              <Button onClick={handleCreate} disabled={creating}>
+                {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                创建
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -241,7 +290,7 @@ export function ApiTokensTab() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => copyToClipboard(newToken)}
+                  onClick={() => void copyToClipboard(newToken)}
                 >
                   复制
                 </Button>
@@ -270,7 +319,7 @@ export function ApiTokensTab() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => copyToClipboard(revealedToken)}
+                  onClick={() => void copyToClipboard(revealedToken)}
                 >
                   复制
                 </Button>
@@ -326,8 +375,10 @@ export function ApiTokensTab() {
                   <td className="p-3 text-sm">
                     {token.isRevoked ? (
                       <span className="text-destructive">已撤销</span>
+                    ) : isExpired(token) ? (
+                      <span className="text-muted-foreground">已过期</span>
                     ) : (
-                      <span className="text-green-600">活跃</span>
+                      <span className="text-success">活跃</span>
                     )}
                   </td>
                   <td className="p-3 text-right">
@@ -345,7 +396,7 @@ export function ApiTokensTab() {
                             variant="ghost"
                             size="sm"
                             className="text-destructive"
-                            onClick={() => handleRevoke(token.id)}
+                            onClick={() => setRevokingToken(token)}
                           >
                             撤销
                           </Button>
@@ -359,6 +410,35 @@ export function ApiTokensTab() {
           </table>
         </div>
       )}
+
+      {/* Revoke confirmation dialog */}
+      <AlertDialog
+        open={revokingToken !== null}
+        onOpenChange={(open) => {
+          if (!open) setRevokingToken(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>撤销 Token</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要撤销 Token「{revokingToken?.name}」吗？撤销后使用此 Token
+              的请求将被拒绝，此操作无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleRevoke}
+              disabled={revoking}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {revoking && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              撤销
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

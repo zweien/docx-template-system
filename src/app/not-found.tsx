@@ -1,5 +1,5 @@
 import { FileQuestion, Home } from "lucide-react";
-import Link from "next/link";
+import { LinkButton } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
@@ -13,13 +13,10 @@ export default function NotFound() {
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
         你访问的页面不存在或已被移除。
       </p>
-      <Link
-        href="/"
-        className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-[510] text-white transition-colors hover:bg-accent"
-      >
+      <LinkButton href="/" size="lg" className="mt-6">
         <Home className="h-4 w-4" />
         返回首页
-      </Link>
+      </LinkButton>
     </div>
   );
 }

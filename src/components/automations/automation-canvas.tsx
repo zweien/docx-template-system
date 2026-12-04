@@ -3,7 +3,25 @@
 import { GitBranch, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { AutomationDefinition } from "@/types/automation";
+import type { AutomationActionNode, AutomationDefinition, AutomationTrigger } from "@/types/automation";
+
+const TRIGGER_LABELS: Record<AutomationTrigger["type"], string> = {
+  record_created: "记录创建时",
+  record_updated: "记录更新时",
+  record_deleted: "记录删除时",
+  field_changed: "字段变更时",
+  schedule: "定时触发",
+  manual: "手动触发",
+};
+
+const ACTION_LABELS: Record<AutomationActionNode["type"], string> = {
+  update_field: "更新字段",
+  create_record: "创建记录",
+  update_related_records: "更新关联记录",
+  call_webhook: "调用 Webhook",
+  add_comment: "添加评论",
+  send_email: "发送邮件",
+};
 
 type CanvasProps = {
   value: AutomationDefinition;
@@ -48,7 +66,9 @@ function NodeCard({
     >
       <div className="space-y-1 p-4">
         <p className="text-sm font-[520] text-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground">{subtitle}</p>
+        {subtitle ? (
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
+        ) : null}
         {children}
       </div>
     </div>
@@ -73,20 +93,20 @@ export function AutomationCanvas({
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-[520] uppercase tracking-[0.18em] text-muted-foreground">
-              受限画布
+              规则编辑器
             </p>
             <h3 className="mt-1 text-lg font-[520] text-foreground">触发器 → 条件 → 分支动作</h3>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/70 px-3 py-1 text-xs text-muted-foreground">
             <GitBranch className="h-3.5 w-3.5" />
-            当前结构受限，避免画布失控
+            结构化编辑，按引导配置即可
           </div>
         </div>
 
         <div className="space-y-4">
           <NodeCard
             title="触发器"
-            subtitle={value.trigger.type}
+            subtitle={TRIGGER_LABELS[value.trigger.type]}
             selected={selectedNodeId === "trigger-1"}
             onClick={() => onSelectNode("trigger-1")}
           />
@@ -109,6 +129,8 @@ export function AutomationCanvas({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label="移除条件节点"
+                      title="移除条件节点"
                       onClick={(event) => {
                         event.stopPropagation();
                         onRemoveCondition();
@@ -149,8 +171,8 @@ export function AutomationCanvas({
                   value.thenActions.map((action) => (
                     <NodeCard
                       key={action.id}
-                      title={action.type}
-                      subtitle={action.id}
+                      title={ACTION_LABELS[action.type]}
+                      subtitle=""
                       selected={selectedNodeId === action.id}
                       onClick={() => onSelectNode(action.id)}
                     >
@@ -159,6 +181,8 @@ export function AutomationCanvas({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`移除动作 ${ACTION_LABELS[action.type]}`}
+                          title="移除动作"
                           onClick={(event) => {
                             event.stopPropagation();
                             onRemoveAction(action.id, "THEN");
@@ -194,8 +218,8 @@ export function AutomationCanvas({
                   value.elseActions.map((action) => (
                     <NodeCard
                       key={action.id}
-                      title={action.type}
-                      subtitle={action.id}
+                      title={ACTION_LABELS[action.type]}
+                      subtitle=""
                       selected={selectedNodeId === action.id}
                       onClick={() => onSelectNode(action.id)}
                     >
@@ -204,6 +228,8 @@ export function AutomationCanvas({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`移除动作 ${ACTION_LABELS[action.type]}`}
+                          title="移除动作"
                           onClick={(event) => {
                             event.stopPropagation();
                             onRemoveAction(action.id, "ELSE");
@@ -221,7 +247,7 @@ export function AutomationCanvas({
 
           <div className="flex items-center gap-2 rounded-2xl border border-border/70 bg-background/70 px-4 py-3 text-sm text-muted-foreground">
             <Play className="h-4 w-4 text-primary" />
-            保存时会校验触发器唯一性与基础拓扑结构。
+            保存时会自动检查触发器等配置是否完整。
           </div>
         </div>
       </CardContent>

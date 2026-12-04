@@ -508,7 +508,10 @@ describe("ChatArea", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Submit" }))
 
-    expect(sendMessageMock).toHaveBeenCalledWith({ text: "请帮我分析销售数据" })
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      { text: "请帮我分析销售数据" },
+      { body: { model: "MiniMax-M2.5" } }
+    )
     expect(textarea).toHaveValue("")
   })
 
@@ -573,9 +576,12 @@ describe("ChatArea", () => {
           fileType: "csv",
         },
       ])
-      expect(sendMessageMock).toHaveBeenCalledWith({
-        text: "请分析\n\n## 当前消息附件内容\n\n...",
-      })
+      expect(sendMessageMock).toHaveBeenCalledWith(
+        {
+          text: "请分析\n\n## 当前消息附件内容\n\n...",
+        },
+        { body: { model: "MiniMax-M2.5" } }
+      )
     })
   })
 

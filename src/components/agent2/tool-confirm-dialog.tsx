@@ -67,9 +67,11 @@ export function ToolConfirmDialog({
   detailPreview, onConfirm, onReject,
 }: ToolConfirmDialogProps) {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleConfirm = async () => {
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch(`/api/agent2/confirm/${token}`, {
         method: "POST",
@@ -77,22 +79,36 @@ export function ToolConfirmDialog({
         body: JSON.stringify({ approved: true, toolCallId }),
       })
       const data = await res.json()
-      if (data.success) onConfirm(data.data)
-      else onReject()
+      if (data.success) {
+        onConfirm(data.data)
+      } else {
+        // 操作未完成时保持弹窗打开，让用户可以重试或取消
+        setError(data.error?.message || "执行失败，请重试或取消")
+      }
     } catch {
-      onReject()
+      setError("网络异常，操作未完成，请重试")
     } finally {
       setLoading(false)
     }
   }
 
   const handleReject = async () => {
-    await fetch(`/api/agent2/confirm/${token}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approved: false }),
-    })
-    onReject()
+    setError(null)
+    try {
+      const res = await fetch(`/api/agent2/confirm/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: false }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        setError(data?.error?.message || "拒绝失败，请重试")
+        return
+      }
+      onReject()
+    } catch {
+      setError("网络异常，请重试")
+    }
   }
 
   return (
@@ -130,6 +146,9 @@ export function ToolConfirmDialog({
             </div>
           )}
         </div>
+        {error && (
+          <p className="text-sm text-destructive" role="alert">{error}</p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={handleReject} disabled={loading}>拒绝</Button>
           <Button onClick={handleConfirm} disabled={loading}>

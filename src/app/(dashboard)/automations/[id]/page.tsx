@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AutomationEditor } from "@/components/automations/automation-editor";
 import { AutomationDetailLive } from "@/components/automations/automation-detail-live";
+import { AutomationDeleteButton } from "@/components/automations/automation-delete-button";
 import { Breadcrumbs, PageHeader, ContentCard } from "@/components/shared";
 import { getAutomation } from "@/lib/services/automation.service";
 import type { AutomationRunItem } from "@/types/automation";
@@ -52,7 +53,13 @@ export default async function AutomationDetailPage({
 
       <PageHeader
         title={result.data.name}
-        description="编辑触发器、条件分支和动作执行顺序。当前为第一期受限画布模式。"
+        description="编辑触发器、条件分支和动作执行顺序。"
+        actions={
+          <AutomationDeleteButton
+            automationId={result.data.id}
+            automationName={result.data.name}
+          />
+        }
       />
 
       <ContentCard>

@@ -146,8 +146,8 @@ function renderLineChart(points: ChartPoint[], color: string) {
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full">
-      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="#cbd5e1" />
-      <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#cbd5e1" />
+      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="currentColor" className="text-border" />
+      <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="currentColor" className="text-border" />
       <polyline
         fill="none"
         points={polyline}
@@ -162,7 +162,7 @@ function renderLineChart(points: ChartPoint[], color: string) {
         return (
           <g key={`${point.label}-${index}`}>
             <circle cx={x} cy={y} fill={color} r="4" />
-            <text x={x} y={height - 12} fill="#64748b" fontSize="12" textAnchor="middle">
+            <text x={x} y={height - 12} fill="currentColor" className="text-muted-foreground" fontSize="12" textAnchor="middle">
               {point.label}
             </text>
           </g>
@@ -183,8 +183,8 @@ function renderBarChart(points: ChartPoint[], color: string) {
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full">
-      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="#cbd5e1" />
-      <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#cbd5e1" />
+      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="currentColor" className="text-border" />
+      <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="currentColor" className="text-border" />
       {points.map((point, index) => {
         const valueY = toChartY(point.value, domainMin, domainMax, height, padding)
         const barHeight = Math.abs(baselineY - valueY)
@@ -194,7 +194,7 @@ function renderBarChart(points: ChartPoint[], color: string) {
         return (
           <g key={`${point.label}-${index}`}>
             <rect x={x} y={y} width={barWidth} height={barHeight} rx="6" fill={color} />
-            <text x={x + barWidth / 2} y={height - 12} fill="#64748b" fontSize="12" textAnchor="middle">
+            <text x={x + barWidth / 2} y={height - 12} fill="currentColor" className="text-muted-foreground" fontSize="12" textAnchor="middle">
               {point.label}
             </text>
           </g>
@@ -215,8 +215,8 @@ function renderScatterChart(points: Array<{ x: number; y: number }>, color: stri
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full">
-      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="#cbd5e1" />
-      <line x1={baselineX} y1={padding} x2={baselineX} y2={height - padding} stroke="#cbd5e1" />
+      <line x1={padding} y1={baselineY} x2={width - padding} y2={baselineY} stroke="currentColor" className="text-border" />
+      <line x1={baselineX} y1={padding} x2={baselineX} y2={height - padding} stroke="currentColor" className="text-border" />
       {points.map((point, index) => {
         const x = toChartX(point.x, minX, maxX, width, padding)
         const y = toChartY(point.y, minY, maxY, height, padding)
@@ -268,7 +268,7 @@ function renderPieChart(points: PiePoint[]) {
           const path = createPieSlicePath(cx, cy, radius, currentAngle, currentAngle + angle)
           const color = colors[index % colors.length]
           currentAngle += angle
-          return <path key={`${point.name}-${index}`} d={path} fill={color} stroke="#fff" strokeWidth="2" />
+          return <path key={`${point.name}-${index}`} d={path} fill={color} className="stroke-background" strokeWidth="2" />
         })}
       </svg>
       <div className="space-y-2 text-sm">

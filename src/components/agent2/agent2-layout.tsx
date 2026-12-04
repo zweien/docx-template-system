@@ -130,14 +130,28 @@ function EmptyState({
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-2 p-3 border-b shrink-0">
-        <Button variant="ghost" size="icon-xs" className="hidden md:inline-flex" onClick={onToggleSidebar}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="hidden md:inline-flex"
+          aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          onClick={onToggleSidebar}
+        >
           {sidebarCollapsed ? (
             <PanelLeftClose className="size-4" />
           ) : (
             <PanelLeft className="size-4" />
           )}
         </Button>
-        <Button variant="ghost" size="icon-xs" className="md:hidden" onClick={onMobileMenuOpen}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="md:hidden"
+          aria-label="打开会话列表"
+          title="打开会话列表"
+          onClick={onMobileMenuOpen}
+        >
           <PanelLeft className="size-4" />
         </Button>
       </div>

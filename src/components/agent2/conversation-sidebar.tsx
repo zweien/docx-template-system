@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -9,6 +10,16 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Input } from "@/components/ui/input"
 import {
   Plus,
@@ -50,6 +61,8 @@ export function ConversationSidebar({
   const [loading, setLoading] = useState(true)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<ConversationItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const fetchConversations = useCallback(async () => {
     try {
@@ -76,6 +89,31 @@ export function ConversationSidebar({
     if (data.success) {
       onSelect(data.data.id)
       fetchConversations()
+    } else {
+      toast.error(data.error?.message || "新建对话失败，请重试")
+    }
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/agent2/conversations/${deleteTarget.id}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error?.message || "删除对话失败，请重试")
+        return
+      }
+      toast.success("对话已删除")
+      if (selectedId === deleteTarget.id) onSelect(null)
+      fetchConversations()
+      setDeleteTarget(null)
+    } catch {
+      toast.error("删除对话失败，请重试")
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -97,7 +135,7 @@ export function ConversationSidebar({
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b">
         <h2 className="font-semibold text-sm">AI 助手</h2>
-        <Button variant="ghost" size="icon-xs" onClick={handleNew}>
+        <Button variant="ghost" size="icon-xs" aria-label="新建对话" title="新建对话" onClick={handleNew}>
           <Plus className="size-4" />
         </Button>
       </div>
@@ -125,6 +163,24 @@ export function ConversationSidebar({
           设置
         </Button>
       </div>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={deleteTarget != null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除此对话？</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除后，对话「{deleteTarget?.title}」的全部消息记录将一并删除，此操作无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDeleteConfirm} disabled={deleting}>
+              {deleting ? "删除中..." : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 
@@ -150,11 +206,14 @@ export function ConversationSidebar({
             onChange={e => setRenameValue(e.target.value)}
             onBlur={async () => {
               if (renameValue.trim()) {
-                await fetch(`/api/agent2/conversations/${conv.id}`, {
+                const res = await fetch(`/api/agent2/conversations/${conv.id}`, {
                   method: "PATCH",
                   body: JSON.stringify({ title: renameValue.trim() }),
                   headers: { "Content-Type": "application/json" },
                 })
+                if (!res.ok) {
+                  toast.error("重命名失败，请重试")
+                }
                 fetchConversations()
               }
               setRenamingId(null)
@@ -186,8 +245,10 @@ export function ConversationSidebar({
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
+            aria-label="会话操作菜单"
+            title="更多操作"
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            className="opacity-0 group-hover:opacity-100 shrink-0 inline-flex items-center justify-center size-6 rounded-md hover:bg-accent/50 transition-opacity"
+            className="shrink-0 inline-flex items-center justify-center size-6 rounded-md hover:bg-accent/50 transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
           >
             <MoreHorizontal className="size-3" />
           </DropdownMenuTrigger>
@@ -203,11 +264,15 @@ export function ConversationSidebar({
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={async () => {
-                await fetch(`/api/agent2/conversations/${conv.id}`, {
+                const res = await fetch(`/api/agent2/conversations/${conv.id}`, {
                   method: "PATCH",
                   body: JSON.stringify({ isFavorite: !conv.isFavorite }),
                   headers: { "Content-Type": "application/json" },
                 })
+                if (!res.ok) {
+                  toast.error("操作失败，请重试")
+                  return
+                }
                 fetchConversations()
               }}
             >
@@ -217,14 +282,7 @@ export function ConversationSidebar({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive"
-              onClick={async () => {
-                if (!confirm("确定删除此对话？")) return
-                await fetch(`/api/agent2/conversations/${conv.id}`, {
-                  method: "DELETE",
-                })
-                if (selectedId === conv.id) onSelect(null)
-                fetchConversations()
-              }}
+              onClick={() => setDeleteTarget(conv)}
             >
               <Trash2 className="size-3 mr-2" />
               删除

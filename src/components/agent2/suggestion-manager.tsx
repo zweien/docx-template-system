@@ -1,8 +1,19 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Plus, Pencil, Trash2, RotateCcw } from "lucide-react"
 
 const DEFAULT_SUGGESTIONS = [
@@ -19,6 +30,7 @@ export function SuggestionManager() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [editValue, setEditValue] = useState("")
   const [saving, setSaving] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -44,11 +56,12 @@ export function SuggestionManager() {
       const data = await res.json()
       if (data.success) {
         setSuggestions(newList)
+        toast.success("对话建议已保存")
       } else {
-        alert(data.error?.message || "保存失败")
+        toast.error(data.error?.message || "保存失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "保存失败")
+      toast.error(error instanceof Error ? error.message : "保存失败")
     } finally {
       setSaving(false)
     }
@@ -95,7 +108,7 @@ export function SuggestionManager() {
   }
 
   const handleReset = async () => {
-    if (!confirm("确定恢复为默认建议？")) return
+    setResetOpen(false)
     await save(DEFAULT_SUGGESTIONS)
   }
 
@@ -105,7 +118,7 @@ export function SuggestionManager() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium">对话建议</p>
-        <Button variant="ghost" size="sm" onClick={handleReset} disabled={saving}>
+        <Button variant="ghost" size="sm" onClick={() => setResetOpen(true)} disabled={saving}>
           <RotateCcw className="size-3 mr-1" /> 恢复默认
         </Button>
       </div>
@@ -118,16 +131,22 @@ export function SuggestionManager() {
           <div key={i} className="flex items-center gap-1 p-2 rounded-md bg-muted/50 text-sm">
             <div className="flex flex-col shrink-0">
               <button
+                type="button"
+                aria-label={`上移「${s}」`}
+                title="上移"
                 onClick={() => handleMoveUp(i)}
                 disabled={i === 0 || saving}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-30 text-xs leading-none"
+                className="inline-flex items-center justify-center size-6 text-muted-foreground hover:text-foreground disabled:opacity-30"
               >
                 ▲
               </button>
               <button
+                type="button"
+                aria-label={`下移「${s}」`}
+                title="下移"
                 onClick={() => handleMoveDown(i)}
                 disabled={i === suggestions.length - 1 || saving}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-30 text-xs leading-none"
+                className="inline-flex items-center justify-center size-6 text-muted-foreground hover:text-foreground disabled:opacity-30"
               >
                 ▼
               </button>
@@ -154,10 +173,10 @@ export function SuggestionManager() {
             ) : (
               <>
                 <span className="flex-1 truncate">{s}</span>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(i)} disabled={saving}>
+                <Button variant="ghost" size="icon-xs" aria-label={`编辑「${s}」`} title="编辑" onClick={() => handleEdit(i)} disabled={saving}>
                   <Pencil className="size-3" />
                 </Button>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(i)} disabled={saving}>
+                <Button variant="ghost" size="icon-xs" aria-label={`删除「${s}」`} title="删除" onClick={() => handleDelete(i)} disabled={saving}>
                   <Trash2 className="size-3 text-destructive" />
                 </Button>
               </>
@@ -185,6 +204,24 @@ export function SuggestionManager() {
           </Button>
         </div>
       )}
+
+      {/* Reset confirmation */}
+      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认恢复为默认建议？</AlertDialogTitle>
+            <AlertDialogDescription>
+              当前配置的自定义建议将被全部替换为系统默认建议，此操作无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleReset} disabled={saving}>
+              确认恢复
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

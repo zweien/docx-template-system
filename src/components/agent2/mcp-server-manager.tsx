@@ -1,9 +1,20 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Trash2, Plus, Pencil, Wifi, Power, PowerOff } from "lucide-react"
 import type { Agent2McpServerItem } from "@/types/agent2"
 
@@ -71,6 +82,8 @@ export function McpServerManager() {
     message: string
     tools?: Array<{ name: string; description?: string }>
   } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Agent2McpServerItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const reload = () => loadServers().then(setServers)
   useEffect(() => { reload() }, [])
@@ -93,27 +106,52 @@ export function McpServerManager() {
         setAddOpen(false)
         setForm({ ...emptyForm })
         reload()
+        toast.success("MCP 服务器已添加")
       } else {
-        alert(data.error?.message || "添加失败")
+        toast.error(data.error?.message || "添加失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "添加失败，请检查 JSON 格式")
+      toast.error(error instanceof Error ? error.message : "添加失败，请检查 JSON 格式")
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("确定删除此 MCP 服务器？")) return
-    await fetch(`/api/agent2/admin/mcp/${id}`, { method: "DELETE" })
-    reload()
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/agent2/admin/mcp/${deleteTarget.id}`, { method: "DELETE" })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error?.message || "删除失败，请重试")
+        return
+      }
+      toast.success("MCP 服务器已删除")
+      setDeleteTarget(null)
+      reload()
+    } catch {
+      toast.error("删除失败，请重试")
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleToggle = async (server: Agent2McpServerItem) => {
-    await fetch(`/api/agent2/admin/mcp/${server.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: !server.enabled }),
-    })
-    reload()
+    try {
+      const res = await fetch(`/api/agent2/admin/mcp/${server.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !server.enabled }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error?.message || "操作失败，请重试")
+        return
+      }
+      toast.success(server.enabled ? "已禁用该服务器" : "已启用该服务器")
+      reload()
+    } catch {
+      toast.error("操作失败，请重试")
+    }
   }
 
   const handleEdit = (server: Agent2McpServerItem) => {
@@ -151,11 +189,12 @@ export function McpServerManager() {
         setEditOpen(false)
         setEditingServer(null)
         reload()
+        toast.success("MCP 服务器已更新")
       } else {
-        alert(data.error?.message || "更新失败")
+        toast.error(data.error?.message || "更新失败")
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : "更新失败，请检查 JSON 格式")
+      toast.error(error instanceof Error ? error.message : "更新失败，请检查 JSON 格式")
     }
   }
 
@@ -267,16 +306,16 @@ export function McpServerManager() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Button variant="ghost" size="icon-xs" onClick={() => handleTest(server)} disabled={testingId === server.id} title="测试连接">
+                  <Button variant="ghost" size="icon-xs" onClick={() => handleTest(server)} disabled={testingId === server.id} title="测试连接" aria-label={`测试连接 ${server.name}`}>
                     {testingId === server.id ? <span className="size-3 animate-spin">⟳</span> : <Wifi className="size-3" />}
                   </Button>
-                  <Button variant="ghost" size="icon-xs" onClick={() => handleToggle(server)} title={server.enabled ? "禁用" : "启用"}>
+                  <Button variant="ghost" size="icon-xs" onClick={() => handleToggle(server)} title={server.enabled ? "禁用" : "启用"} aria-label={server.enabled ? `禁用 ${server.name}` : `启用 ${server.name}`}>
                     {server.enabled ? <PowerOff className="size-3" /> : <Power className="size-3" />}
                   </Button>
-                  <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(server)} title="编辑">
+                  <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(server)} title="编辑" aria-label={`编辑 ${server.name}`}>
                     <Pencil className="size-3" />
                   </Button>
-                  <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(server.id)} title="删除">
+                  <Button variant="ghost" size="icon-xs" onClick={() => setDeleteTarget(server)} title="删除" aria-label={`删除 ${server.name}`}>
                     <Trash2 className="size-3 text-destructive" />
                   </Button>
                 </div>
@@ -342,6 +381,24 @@ export function McpServerManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={deleteTarget != null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除此 MCP 服务器？</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除后，将无法再通过「{deleteTarget?.name}」调用其工具。正在使用该服务器的 AI 会话不受影响，此操作无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDeleteConfirm} disabled={deleting}>
+              {deleting ? "删除中..." : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

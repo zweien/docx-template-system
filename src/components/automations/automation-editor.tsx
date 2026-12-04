@@ -63,7 +63,7 @@ function validateBeforeSave(nextValue: AutomationDefinition) {
   const conditionNodes = nextValue.canvas.nodes.filter((node) => node.type === "condition");
 
   if (triggerNodes.length !== 1) return "必须且只能存在一个触发器节点";
-  if (conditionNodes.length > 1) return "第一期仅支持一个条件节点";
+  if (conditionNodes.length > 1) return "目前仅支持添加一个条件节点";
   return null;
 }
 
@@ -227,9 +227,9 @@ export function AutomationEditor({
             <div className="space-y-4">
               {mode === "create" ? (
                 <div className="space-y-2">
-                  <label className="text-sm font-[520] text-foreground">目标数据表 <HelpTooltip text="自动化操作的数据表，创建后不可修改" /></label>
+                  <label htmlFor="automation-table" className="text-sm font-[520] text-foreground">目标数据表 <HelpTooltip text="自动化操作的数据表，创建后不可修改" /></label>
                   <Select value={tableId} onValueChange={(nextValue) => setTableId(nextValue ?? "")}>
-                    <SelectTrigger className="h-9 w-full" data-testid="automation-table-select-trigger">
+                    <SelectTrigger id="automation-table" className="h-9 w-full" data-testid="automation-table-select-trigger">
                       <SelectValue placeholder="请选择数据表">
                         {selectedTable?.name ?? "请选择数据表"}
                       </SelectValue>
@@ -251,12 +251,13 @@ export function AutomationEditor({
                 </div>
               ) : null}
               <div className="space-y-2">
-                <label className="text-sm font-[520] text-foreground">自动化名称 <HelpTooltip text="为自动化规则命名，便于识别和管理" /></label>
-                <Input value={name} onChange={(event) => setName(event.target.value)} />
+                <label htmlFor="automation-name" className="text-sm font-[520] text-foreground">自动化名称 <HelpTooltip text="为自动化规则命名，便于识别和管理" /></label>
+                <Input id="automation-name" value={name} onChange={(event) => setName(event.target.value)} />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-[520] text-foreground">描述 <HelpTooltip text="可选，描述自动化的用途和逻辑" /></label>
+                <label htmlFor="automation-description" className="text-sm font-[520] text-foreground">描述 <HelpTooltip text="可选，描述自动化的用途和逻辑" /></label>
                 <Textarea
+                  id="automation-description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                 />
@@ -270,7 +271,7 @@ export function AutomationEditor({
                   <span className="text-sm text-muted-foreground">
                     {enabled ? "当前自动生效" : "当前已停用"}
                   </span>
-                  <Switch checked={enabled} onCheckedChange={setEnabled} />
+                  <Switch id="automation-enabled" aria-label="启用状态" checked={enabled} onCheckedChange={setEnabled} />
                 </div>
               </div>
               <Button

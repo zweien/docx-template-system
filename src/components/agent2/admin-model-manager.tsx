@@ -1,9 +1,20 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Trash2, Plus, Pencil, Wifi, CheckCircle, XCircle } from "lucide-react"
 
 interface Model {
@@ -48,6 +59,8 @@ export function AdminModelManager() {
   const [testingId, setTestingId] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<{ id: string; success: boolean; message: string } | null>(null)
   const [testExpanded, setTestExpanded] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Model | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     loadModels().then(setModels)
@@ -83,10 +96,24 @@ export function AdminModelManager() {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("确定删除此模型？")) return
-    await fetch(`/api/admin/agent2/models/${id}`, { method: "DELETE" })
-    loadModels().then(setModels)
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/admin/agent2/models/${deleteTarget.id}`, { method: "DELETE" })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error?.message || "删除失败，请重试")
+        return
+      }
+      toast.success("模型已删除")
+      setDeleteTarget(null)
+      loadModels().then(setModels)
+    } catch {
+      toast.error("删除失败，请重试")
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleEdit = (model: Model) => {
@@ -207,6 +234,7 @@ export function AdminModelManager() {
                   onClick={() => handleTestConnection(m)}
                   disabled={testingId === m.id}
                   title="测试连接"
+                  aria-label={`测试连接 ${m.name}`}
                 >
                   {testingId === m.id ? (
                     <span className="size-3 animate-spin">⟳</span>
@@ -220,10 +248,10 @@ export function AdminModelManager() {
                     <Wifi className="size-3" />
                   )}
                 </Button>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(m)}>
+                <Button variant="ghost" size="icon-xs" onClick={() => handleEdit(m)} title="编辑" aria-label={`编辑 ${m.name}`}>
                   <Pencil className="size-3" />
                 </Button>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleDelete(m.id)}>
+                <Button variant="ghost" size="icon-xs" onClick={() => setDeleteTarget(m)} title="删除" aria-label={`删除 ${m.name}`}>
                   <Trash2 className="size-3 text-destructive" />
                 </Button>
               </div>
@@ -332,6 +360,24 @@ export function AdminModelManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={deleteTarget != null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除此全局模型？</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除后，所有用户将无法再选择「{deleteTarget?.name}」进行对话，此操作无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDeleteConfirm} disabled={deleting}>
+              {deleting ? "删除中..." : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

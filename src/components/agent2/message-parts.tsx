@@ -48,12 +48,78 @@ interface MessagePartsProps {
     toolName: string
     result: unknown
   }) => void
+  onToolReject?: (params: {
+    toolCallId: string
+    toolName: string
+  }) => void
 }
 
 type ToolPresentationMode = "standard" | "confirm" | "chart"
 
 function getToolRenderKey(index: number, mode: ToolPresentationMode) {
   return `${index}-${mode}`
+}
+
+// 用户拒绝执行时由 chat-area 写入的输出标记，用于把工具卡片标为「已拒绝」
+function isDeniedToolOutput(output: unknown) {
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    (output as { denied?: unknown }).denied === true
+  )
+}
+
+// 工具名称 → 面向用户的中文标题（用于工具卡片标题）
+function getToolDisplayName(toolName: string) {
+  switch (toolName) {
+    case "listTables":
+      return "查看数据表"
+    case "getTableSchema":
+      return "读取表结构"
+    case "searchRecords":
+      return "查询数据"
+    case "aggregateRecords":
+      return "汇总统计"
+    case "generateChart":
+      return "生成图表"
+    case "listTemplates":
+      return "查看模板列表"
+    case "getTemplateDetail":
+    case "getTemplate":
+      return "读取模板"
+    case "getRecord":
+      return "查看记录"
+    case "getCurrentTime":
+      return "获取当前时间"
+    case "parsePaperText":
+      return "解析论文文本"
+    case "fetchPaperByDOI":
+      return "查询论文"
+    case "createRecord":
+      return "创建记录"
+    case "updateRecord":
+      return "更新记录"
+    case "deleteRecord":
+      return "删除记录"
+    case "batchCreateRecords":
+      return "批量创建记录"
+    case "batchUpdateRecords":
+      return "批量更新记录"
+    case "batchDeleteRecords":
+      return "批量删除记录"
+    case "generateDocument":
+      return "生成文档"
+    case "executeCode":
+      return "执行代码"
+    case "importPaper":
+      return "导入论文"
+    default:
+      if (toolName.startsWith("mcp__")) {
+        const serverName = toolName.split("__")[1] || ""
+        return `${serverName}（外部工具）`
+      }
+      return toolName
+  }
 }
 
 function getToolProgressLabel(toolName: string) {
@@ -160,7 +226,7 @@ function getMessageProgress(message: UIMessage, chatStatus?: ChatStatus) {
   }
 }
 
-export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePartsProps) {
+export function MessageParts({ message, chatStatus, onToolConfirm, onToolReject }: MessagePartsProps) {
   const [confirmState, setConfirmState] = useState<ConfirmState>({
     open: false,
     toolName: "",
@@ -279,6 +345,7 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
                     type="dynamic-tool"
                     state="approval-requested"
                     toolName={toolPart.toolName}
+                    title={getToolDisplayName(toolPart.toolName)}
                   />
                   <ToolContent>
                     <div className="space-y-3 p-3">
@@ -311,7 +378,7 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
               const chartOutput = (toolPart as DynamicToolUIPart & { state: "output-available"; output: unknown }).output
               return (
                 <Tool key={getToolRenderKey(index, "chart")} defaultOpen>
-                  <ToolHeader type="dynamic-tool" state={toolState} toolName={toolPart.toolName} />
+                  <ToolHeader type="dynamic-tool" state={toolState} toolName={toolPart.toolName} title={getToolDisplayName(toolPart.toolName)} />
                   <ToolContent>
                     <ChartRenderer option={chartOutput as Record<string, unknown>} />
                   </ToolContent>
@@ -320,13 +387,15 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
             }
 
             // Standard tool rendering
+            const standardOutput = toolState === "output-available" ? (toolPart as DynamicToolUIPart & { state: "output-available"; output: unknown }).output : undefined
+            const isDenied = toolState === "output-available" && isDeniedToolOutput(standardOutput)
             return (
               <Tool key={getToolRenderKey(index, "standard")}>
-                <ToolHeader type="dynamic-tool" state={toolState} toolName={toolPart.toolName} />
+                <ToolHeader type="dynamic-tool" state={isDenied ? "output-denied" : toolState} toolName={toolPart.toolName} title={getToolDisplayName(toolPart.toolName)} />
                 <ToolContent>
                   <ToolInput input={toolPart.input} />
                   {toolState === "output-available" && (
-                    <ToolOutput output={(toolPart as DynamicToolUIPart & { state: "output-available" }).output} errorText={undefined} />
+                    <ToolOutput output={standardOutput} errorText={undefined} />
                   )}
                   {toolState === "output-error" && (
                     <ToolOutput output={null} errorText={(toolPart as DynamicToolUIPart & { state: "output-error" }).errorText} />
@@ -352,6 +421,7 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
                       type="dynamic-tool"
                       state="approval-requested"
                       toolName={toolName}
+                      title={getToolDisplayName(toolName)}
                     />
                     <ToolContent>
                       <div className="space-y-3 p-3">
@@ -382,7 +452,7 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
               if (toolName === "generateChart" && toolState === "output-available") {
                 return (
                   <Tool key={getToolRenderKey(index, "chart")} defaultOpen>
-                    <ToolHeader type="dynamic-tool" state={toolState} toolName={toolName} />
+                    <ToolHeader type="dynamic-tool" state={toolState} toolName={toolName} title={getToolDisplayName(toolName)} />
                     <ToolContent>
                       <ChartRenderer option={toolPart.output as Record<string, unknown>} />
                     </ToolContent>
@@ -390,9 +460,10 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
                 )
               }
 
+              const isDenied = toolState === "output-available" && isDeniedToolOutput(toolPart.output)
               return (
                 <Tool key={getToolRenderKey(index, "standard")}>
-                  <ToolHeader type="dynamic-tool" state={toolState} toolName={toolName} />
+                  <ToolHeader type="dynamic-tool" state={isDenied ? "output-denied" : toolState} toolName={toolName} title={getToolDisplayName(toolName)} />
                   <ToolContent>
                     <ToolInput input={toolPart.input} />
                     {toolState === "output-available" && (
@@ -461,7 +532,15 @@ export function MessageParts({ message, chatStatus, onToolConfirm }: MessagePart
             })
           }
         }}
-        onReject={() => setConfirmState(prev => ({ ...prev, open: false }))}
+        onReject={() => {
+          setConfirmState(prev => ({ ...prev, open: false }))
+          if (onToolReject && confirmState.toolCallId) {
+            onToolReject({
+              toolCallId: confirmState.toolCallId,
+              toolName: confirmState.toolName,
+            })
+          }
+        }}
       />
     </>
   )

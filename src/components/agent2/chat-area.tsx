@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai"
+import { toast } from "sonner"
 
 // AI Elements
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from "@/components/ai-elements/conversation"
@@ -101,6 +102,7 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
   const [model, setModel] = useState(defaultModel || "")
   const [models, setModels] = useState<{ id: string; name: string; providerId: string; modelId: string }[]>([])
   const [inputError, setInputError] = useState<string | null>(null)
+  const [lastSubmittedText, setLastSubmittedText] = useState<string | null>(null)
   const [loadedConversationId, setLoadedConversationId] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
   const [suggestions, setSuggestions] = useState<string[]>([])
@@ -129,6 +131,7 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
     sendMessage,
     stop,
     error,
+    clearError,
     addToolOutput,
     setMessages,
   } = useChat({
@@ -262,6 +265,9 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
       // 每次发送时携带当前 model/tableId，避免 transport 闭包捕获过期值
       const chatBody = { model, ...(tableId ? { tableId } : {}) }
 
+      // 记录最近一次发送的内容，发送失败时供「重试」按钮重新提交
+      setLastSubmittedText(text)
+
       if (files.length === 0) {
         void sendMessage({ text }, { body: chatBody })
         return
@@ -270,6 +276,7 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
       void (async () => {
         const uploads = await uploadAgent2Files(files as FileUIPart[])
         const messageText = buildAttachmentMessageText(text, uploads)
+        setLastSubmittedText(messageText)
         await sendMessage({ text: messageText }, { body: chatBody })
       })().catch((error) => {
         setInputError(error instanceof Error ? error.message : "附件上传失败")
@@ -277,6 +284,13 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
     },
     [historyLoaded, sendMessage, model, tableId]
   )
+
+  const handleRetry = useCallback(() => {
+    if (lastSubmittedText == null) return
+    setInputError(null)
+    clearError()
+    void sendMessage({ text: lastSubmittedText }, { body: { model, ...(tableId ? { tableId } : {}) } })
+  }, [lastSubmittedText, clearError, sendMessage, model, tableId])
 
   const handleSuggestionClick = useCallback(
     (suggestion: string) => {
@@ -290,7 +304,14 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-2 border-b shrink-0">
         {onToggleSidebar && (
-          <Button variant="ghost" size="icon-xs" className="hidden md:inline-flex" onClick={onToggleSidebar}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="hidden md:inline-flex"
+            aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            onClick={onToggleSidebar}
+          >
             {mounted ? (
               sidebarCollapsed ? (
                 <PanelLeft className="size-4" />
@@ -303,7 +324,14 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
           </Button>
         )}
         {onMobileMenuOpen && (
-          <Button variant="ghost" size="icon-xs" className="md:hidden" onClick={onMobileMenuOpen}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="md:hidden"
+            aria-label="打开会话列表"
+            title="打开会话列表"
+            onClick={onMobileMenuOpen}
+          >
             <PanelLeft className="size-4" />
           </Button>
         )}
@@ -344,14 +372,33 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
                   <MessageParts
                     message={message}
                     chatStatus={message.id === latestAssistantMessageId ? status : "ready"}
-                    onToolConfirm={({ toolCallId, toolName, result }) => {
-                      addToolOutput({
+                    onToolConfirm={async ({ toolCallId, toolName, result }) => {
+                      // 先注入工具结果，再触发 AI 续写
+                      await addToolOutput({
                         tool: toolName as "dynamic",
                         toolCallId,
                         output: result,
                       })
-                      // Trigger AI continuation after user confirms tool execution
-                      void sendMessage({ text: "确认执行" }, { body: { model, ...(tableId ? { tableId } : {}) } })
+                      // Trigger AI continuation after user confirms tool execution.
+                      // 必须带一条用户消息：服务端按「最近一条用户消息 + 新助手消息」落库，
+                      // 不带消息续写会因旧用户消息 id 重复导致整条保存失败（刷新后回复丢失）
+                      void sendMessage(
+                        { text: "确认执行" },
+                        { body: { model, ...(tableId ? { tableId } : {}) } }
+                      )
+                    }}
+                    onToolReject={async ({ toolCallId, toolName }) => {
+                      // 告诉模型用户拒绝了该操作，避免模型重复发起同样的工具调用
+                      await addToolOutput({
+                        tool: toolName as "dynamic",
+                        toolCallId,
+                        output: { success: false, denied: true, message: "用户拒绝执行此操作" },
+                      })
+                      // 同上：带上用户的决定，保证续写回复能落库
+                      void sendMessage(
+                        { text: "拒绝执行" },
+                        { body: { model, ...(tableId ? { tableId } : {}) } }
+                      )
                     }}
                   />
                 </MessageContent>
@@ -368,6 +415,15 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
           <PromptInput
             accept=".csv,.xlsx,.xls,.docx,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onSubmit={handleSubmit}
+            onError={(err) => {
+              const reason =
+                err.code === "accept"
+                  ? "暂不支持该文件类型，请选择 CSV / Excel / Word / 文本文件"
+                  : err.code === "max_file_size"
+                    ? "文件超过大小限制，未能添加附件"
+                    : "附件数量超出限制，部分文件未添加"
+              toast.error(reason)
+            }}
           >
             <PromptInputHeader>
               <PromptInputAttachmentsPreview />
@@ -437,8 +493,13 @@ export function ChatArea({ conversationId, onToggleSidebar, sidebarCollapsed, on
       </div>
 
       {(error || inputError) && (
-        <div className="px-4 py-2 text-sm text-destructive bg-destructive/10">
-          {inputError || error?.message || "发生错误"}
+        <div className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-destructive bg-destructive/10">
+          <span>{inputError || "消息未发送，输入内容已保留，可直接重试"}</span>
+          {error && lastSubmittedText != null && (
+            <Button variant="outline" size="xs" onClick={handleRetry}>
+              重试
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSession } from "next-auth/react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
@@ -19,6 +20,9 @@ interface Settings {
 }
 
 export function SettingsDialog({ open, onOpenChange, onSettingsChange }: SettingsDialogProps) {
+  const { data: session } = useSession()
+  // /api/agent2/admin/mcp 仅对管理员开放，非管理员隐藏该页签
+  const isAdmin = session?.user?.role === "ADMIN"
   const [settings, setSettings] = useState<Settings>({
     defaultModel: "gpt-4o",
     showReasoning: true,
@@ -55,7 +59,9 @@ export function SettingsDialog({ open, onOpenChange, onSettingsChange }: Setting
           <TabsList className="w-full">
             <TabsTrigger value="models" className="flex-1">模型管理</TabsTrigger>
             <TabsTrigger value="display" className="flex-1">显示设置</TabsTrigger>
-            <TabsTrigger value="mcp" className="flex-1">MCP 服务器</TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="mcp" className="flex-1">MCP 服务器</TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="models" className="mt-4">
             <ModelManager settings={settings} onUpdateSettings={(updates) => updateSettings(updates as Partial<Settings>)} />
@@ -72,9 +78,11 @@ export function SettingsDialog({ open, onOpenChange, onSettingsChange }: Setting
               />
             </div>
           </TabsContent>
-          <TabsContent value="mcp" className="mt-4">
-            <McpServerManager />
-          </TabsContent>
+          {isAdmin && (
+            <TabsContent value="mcp" className="mt-4">
+              <McpServerManager />
+            </TabsContent>
+          )}
         </Tabs>
       </DialogContent>
     </Dialog>

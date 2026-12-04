@@ -67,15 +67,15 @@ export function AssistantStreamState({
       ? status ?? "正在回复"
       : "已完成";
   const summaryTone = isStopped
-    ? "bg-amber-50 text-amber-700 ring-amber-100"
+    ? "bg-warning/10 text-warning ring-warning/20"
     : isStreaming
-      ? "bg-sky-50 text-sky-700 ring-sky-100"
-      : "bg-emerald-50 text-emerald-700 ring-emerald-100";
+      ? "bg-info/10 text-info ring-info/20"
+      : "bg-success/10 text-success ring-success/20";
   const summaryDotTone = isStopped
-    ? "bg-amber-500"
+    ? "bg-warning"
     : isStreaming
-      ? "bg-sky-500"
-      : "bg-emerald-500";
+      ? "bg-info"
+      : "bg-success";
 
   return (
     <details
@@ -83,34 +83,34 @@ export function AssistantStreamState({
       open={isStreaming}
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 ring-1 ${summaryTone}`}
-        >
-          <span className="relative flex h-2 w-2">
-            <span
-              className={`absolute inline-flex h-full w-full rounded-full ${
-                isStopped ? "bg-amber-400" : isStreaming ? "bg-sky-400" : "bg-emerald-400"
-              } ${
-                isStreaming ? "animate-ping" : ""
-              }`}
-            />
-            <span className={`relative inline-flex h-2 w-2 rounded-full ${summaryDotTone}`} />
-          </span>
-          <span data-testid="assistant-stream-summary-status">{resolvedStatus}</span>
-        </span>
-        <span className="text-zinc-400">
-          {timeline.length > 1 ? `${timeline.length} 个步骤` : "查看过程"}
-        </span>
-        {!isStreaming && isStopped ? (
           <span
-            className="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-700"
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 ring-1 ${summaryTone}`}
           >
-            已停止
+            <span className="relative flex h-2 w-2">
+              <span
+                className={`absolute inline-flex h-full w-full rounded-full ${
+                  isStopped ? "bg-warning" : isStreaming ? "bg-info" : "bg-success"
+                } ${
+                  isStreaming ? "animate-ping" : ""
+                }`}
+              />
+              <span className={`relative inline-flex h-2 w-2 rounded-full ${summaryDotTone}`} />
+            </span>
+            <span data-testid="assistant-stream-summary-status">{resolvedStatus}</span>
           </span>
-        ) : null}
-        {isStreaming && hasContent ? (
-          <span className="font-mono tracking-wide text-zinc-400">...</span>
-        ) : null}
+          <span className="text-muted-foreground">
+            {timeline.length > 1 ? `${timeline.length} 个步骤` : "查看过程"}
+          </span>
+          {!isStreaming && isStopped ? (
+            <span
+              className="inline-flex items-center rounded-full bg-warning/15 px-1.5 py-0.5 text-warning"
+            >
+              已停止
+            </span>
+          ) : null}
+          {isStreaming && hasContent ? (
+            <span className="font-mono tracking-wide text-muted-foreground">...</span>
+          ) : null}
       </summary>
 
       {timeline.length > 0 ? (
@@ -120,20 +120,20 @@ export function AssistantStreamState({
             const isCompleted = !isStreaming || index < timeline.length - 1;
             const toneClass = isCurrent
               ? isStopped
-                ? "text-amber-800"
+                ? "text-warning"
                 : isStreaming
-                  ? "text-sky-800"
-                  : "text-emerald-800"
-              : "text-zinc-600";
+                  ? "text-info"
+                  : "text-success"
+              : "text-muted-foreground";
             const iconToneClass = isCurrent
               ? isStopped
-                ? "text-amber-500"
+                ? "text-warning"
                 : isStreaming
-                  ? "text-sky-500"
-                  : "text-emerald-500"
+                  ? "text-info"
+                  : "text-success"
               : isCompleted
-                ? "text-emerald-500"
-                : "text-zinc-300";
+                ? "text-success"
+                : "text-muted-foreground/50";
 
             return (
               <li

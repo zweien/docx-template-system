@@ -116,9 +116,6 @@ export function AutomationList({ items }: { items: AutomationItem[] }) {
                 <Badge variant="outline" className="border-border/70 bg-background/70 text-foreground">
                   {TRIGGER_LABELS[item.triggerType]}
                 </Badge>
-                <Badge variant="outline" className="border-border/70 bg-background/70 text-muted-foreground">
-                  DSL v{item.definitionVersion}
-                </Badge>
               </div>
 
               <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-3">

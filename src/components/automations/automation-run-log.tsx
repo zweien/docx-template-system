@@ -15,6 +15,34 @@ const STATUS_LABELS: Record<AutomationRunItem["status"], string> = {
   CANCELED: "已取消",
 };
 
+const TRIGGER_SOURCE_LABELS = {
+  EVENT: "事件触发",
+  SCHEDULE: "定时触发",
+  MANUAL: "手动触发",
+} satisfies Record<AutomationRunItem["triggerSource"], string>;
+
+const ACTION_TYPE_LABELS: Record<AutomationRunStepItem["stepType"], string> = {
+  update_field: "更新字段",
+  create_record: "创建记录",
+  update_related_records: "更新关联记录",
+  call_webhook: "调用 Webhook",
+  add_comment: "添加评论",
+  send_email: "发送邮件",
+};
+
+const BRANCH_LABELS: Record<AutomationRunStepItem["branch"], string> = {
+  THEN: "条件满足时",
+  ELSE: "条件不满足时",
+};
+
+const STEP_STATUS_LABELS: Record<AutomationRunStepItem["status"], string> = {
+  PENDING: "排队中",
+  RUNNING: "执行中",
+  SUCCEEDED: "成功",
+  FAILED: "失败",
+  SKIPPED: "已跳过",
+};
+
 const STATUS_VARIANTS: Record<
   AutomationRunItem["status"],
   "default" | "secondary" | "destructive"
@@ -106,7 +134,7 @@ function StepStatusBadge({ status }: { status: AutomationRunStepItem["status"] }
   const variant =
     status === "FAILED" ? "destructive" : status === "SUCCEEDED" ? "default" : "secondary";
 
-  return <Badge variant={variant}>{status}</Badge>;
+  return <Badge variant={variant}>{STEP_STATUS_LABELS[status]}</Badge>;
 }
 
 type AutomationRunLogProps = {
@@ -212,7 +240,7 @@ export function AutomationRunLog({
                     </Badge>
                   </div>
                   <p className="text-sm text-foreground">
-                    触发源: {item.triggerSource} · 创建于 {formatDateTime(item.createdAt)}
+                    触发源: {TRIGGER_SOURCE_LABELS[item.triggerSource]} · 创建于 {formatDateTime(item.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -285,7 +313,7 @@ export function AutomationRunLog({
                                         <div className="space-y-1">
                                           <p className="font-mono text-xs text-muted-foreground">{step.id}</p>
                                           <p className="text-sm font-[520] text-foreground">
-                                            {step.stepType} · {step.branch}
+                                            {ACTION_TYPE_LABELS[step.stepType]} · {BRANCH_LABELS[step.branch]}
                                           </p>
                                         </div>
                                         <div className="flex items-center gap-2">

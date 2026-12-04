@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.11.8](https://github.com/zweien/docx-template-system/compare/v0.11.7...v0.11.8) (2026-12-04)
+
+
+### Features
+
+* 新增通知页，可查看全部通知并标记已读 ([1412677](https://github.com/zweien/docx-template-system/commit/1412677511a1765b7b5b90489d2907b0d211b34d))
+
+
+### Bug Fixes
+
+* 报告撰写与文档收集的保存、导出与协作反馈 ([acad526](https://github.com/zweien/docx-template-system/commit/acad526fd8f109d84c69a914b8ed9eb5ebda4d23))
+* 侧边栏导航、主题对比度与快捷键提示 ([f136092](https://github.com/zweien/docx-template-system/commit/f13609214a09cf6d17f6868de0ebe5dfee58f494))
+* 管理后台、个人设置与公开表单的反馈与可访问性 ([6c67dcc](https://github.com/zweien/docx-template-system/commit/6c67dcc998055b3ec935f62febcb9d6cc7c8edd4))
+* 界面版本号不再缓存，发版后侧边栏与登录页即时显示新版本 ([6f68da5](https://github.com/zweien/docx-template-system/commit/6f68da5f76d1777275cda2d9ea99098027fa799b))
+* 数据表网格右键操作不落库、保存失败无提示、记录抽屉删除无效 ([1b49374](https://github.com/zweien/docx-template-system/commit/1b4937418c0f19620e0e0bcc8da40285b9dc0880))
+* 填表流程的静默失败（保存草稿、必填明细表、下载型模板、校验定位） ([65a65ed](https://github.com/zweien/docx-template-system/commit/65a65ed84b5da968e66cfa85df3be0659856e5aa))
+* 智能助手工具确认走不通、自动化规则无法删除 ([b672917](https://github.com/zweien/docx-template-system/commit/b67291755f4c0b9c0f28f4fd7ac6659abf7a2536))
+
 ## [0.11.7](https://github.com/zweien/docx-template-system/compare/v0.11.6...v0.11.7) (2026-12-03)
 
 

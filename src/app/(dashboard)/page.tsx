@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Role } from "@/generated/prisma/enums";
 import { PageHeader, ContentCard } from "@/components/shared";
+import { LinkButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   FileText,
@@ -13,7 +14,6 @@ import {
   AlertCircle,
   Users,
   BarChart3,
-  ArrowRight,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -31,7 +31,7 @@ function formatRelativeTime(date: Date): string {
   if (hours < 24) return `${hours}小时前`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}天前`;
-  return date.toLocaleDateString();
+  return date.toLocaleDateString("zh-CN");
 }
 
 /* ------------------------------------------------------------------ */
@@ -59,8 +59,8 @@ function QuickActionCard({
       <div
         className={cn(
           "flex h-8 w-8 items-center justify-center rounded-md",
-          accent === "primary" && "bg-primary/15 text-accent",
-          accent === "success" && "bg-emerald-500/15 text-emerald-400",
+          accent === "primary" && "bg-primary/15 text-primary",
+          accent === "success" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
           !accent && "bg-secondary text-muted-foreground"
         )}
       >
@@ -97,6 +97,7 @@ export default async function WorkspacePage() {
     recentRecords,
     teamActivity,
     recentReports,
+    latestDrafts,
   ] = await Promise.all([
     db.template.count({ where: { status: "PUBLISHED" } }),
     db.record.count({ where: { userId, createdAt: { gte: startOfMonth } } }),
@@ -135,6 +136,12 @@ export default async function WorkspacePage() {
       orderBy: { updatedAt: "desc" },
       take: 3,
     }),
+    db.draft.findMany({
+      where: { userId },
+      select: { id: true, templateId: true },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+    }),
   ]);
 
   /* ---- derive greeting & pending count ---- */
@@ -155,6 +162,8 @@ export default async function WorkspacePage() {
   }
 
   /* ---- combine recent templates + recent reports ---- */
+  // 同一模板取最近更新的草稿，"继续"直接接着草稿填
+  const draftIdByTemplate = new Map(latestDrafts.map((d) => [d.templateId, d.id]));
   type RecentItem =
     | { kind: "template"; name: string; href: string; time: Date }
     | { kind: "report"; name: string; href: string; time: Date };
@@ -162,7 +171,9 @@ export default async function WorkspacePage() {
     ...uniqueRecent.map((r) => ({
       kind: "template" as const,
       name: r.template.name,
-      href: `/generate?templateId=${r.template.id}`,
+      href: draftIdByTemplate.has(r.template.id)
+        ? `/templates/${r.template.id}/fill?draftId=${draftIdByTemplate.get(r.template.id)}`
+        : `/templates/${r.template.id}/fill`,
       time: r.createdAt,
     })),
     ...recentReports.map((r) => ({
@@ -212,14 +223,14 @@ export default async function WorkspacePage() {
                 我的待办
               </span>
               {pendingCount > 0 && (
-                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-[510] text-primary">
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-[510] text-foreground">
                   {pendingCount}
                 </span>
               )}
             </div>
             <Link
               href="/collections"
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              className="py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               查看全部
             </Link>
@@ -247,20 +258,21 @@ export default async function WorkspacePage() {
                         <div
                           className={cn(
                             "mt-0.5 text-xs",
-                            isOverdue ? "text-red-400" : "text-text-dim"
+                            isOverdue ? "text-destructive" : "text-text-dim"
                           )}
                         >
                           {isOverdue ? "已逾期 · " : ""}
-                          {item.task.dueAt.toLocaleDateString()}
+                          {item.task.dueAt.toLocaleDateString("zh-CN")}
                         </div>
                       )}
                     </div>
-                    <Link
-                      href={`/collections?taskId=${item.task.id}`}
-                      className="shrink-0 rounded bg-primary px-2 py-1 text-xs font-[510] text-white hover:bg-accent transition-colors"
+                    <LinkButton
+                      href={`/collections/${item.task.id}`}
+                      size="sm"
+                      className="shrink-0"
                     >
                       去填写
-                    </Link>
+                    </LinkButton>
                   </div>
                 );
               })}
@@ -276,7 +288,7 @@ export default async function WorkspacePage() {
             </span>
             <Link
               href="/records"
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              className="py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               查看全部
             </Link>
@@ -298,8 +310,8 @@ export default async function WorkspacePage() {
                       className={cn(
                         "flex h-6 w-6 shrink-0 items-center justify-center rounded",
                         item.kind === "report"
-                          ? "bg-emerald-500/15 text-emerald-400"
-                          : "bg-primary/15 text-accent"
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                          : "bg-primary/15 text-primary"
                       )}
                     >
                       {item.kind === "report" ? (
@@ -316,12 +328,14 @@ export default async function WorkspacePage() {
                     <span className="text-xs text-text-dim">
                       {formatRelativeTime(item.time)}
                     </span>
-                    <Link
+                    <LinkButton
                       href={item.href}
-                      className="rounded border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
                     >
                       继续
-                    </Link>
+                    </LinkButton>
                   </div>
                 </div>
               ))}
@@ -343,7 +357,7 @@ export default async function WorkspacePage() {
             {isAdmin && (
               <Link
                 href="/records"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 查看全部
               </Link>
@@ -362,7 +376,7 @@ export default async function WorkspacePage() {
                   className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-[510] text-primary">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-[510] text-foreground">
                       {record.user.name.charAt(0)}
                     </div>
                     <div className="min-w-0">

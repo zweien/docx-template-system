@@ -13,6 +13,12 @@ const icons = {
   system: Monitor,
 };
 
+const labels = {
+  light: "浅色",
+  dark: "深色",
+  system: "跟随系统",
+};
+
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -34,17 +40,21 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground hover:text-foreground">
+      <Button variant="ghost" size="icon" aria-label="切换主题" className="shrink-0 text-muted-foreground hover:text-foreground">
         <Monitor className="h-4 w-4" />
       </Button>
     );
   }
+
+  const label = `切换主题（当前：${labels[current]}）`;
 
   return (
     <Button
       variant="ghost"
       size="icon"
       onClick={toggle}
+      aria-label={label}
+      title={label}
       className="shrink-0 text-muted-foreground hover:text-foreground"
     >
       <Icon className="h-4 w-4" />

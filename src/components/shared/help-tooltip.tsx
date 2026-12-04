@@ -16,7 +16,8 @@ export function HelpTooltip({ text }: HelpTooltipProps) {
       <Tooltip>
         <TooltipTrigger
           type="button"
-          className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors ml-1"
+          aria-label="查看说明"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
         >
           <Info className="h-3.5 w-3.5" />
         </TooltipTrigger>

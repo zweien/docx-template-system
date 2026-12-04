@@ -57,6 +57,7 @@ describe("navigation schema", () => {
       "/automations",
       "/collections",
       "/ai-agent2",
+      "#onboarding",
       "/about",
     ]);
   });
@@ -96,7 +97,7 @@ describe("navigation schema", () => {
   });
 
   it("FOOTER_NAV_ITEMS 包含页脚导航项", () => {
-    expect(FOOTER_NAV_ITEMS.map((item) => item.href)).toEqual(["/about"]);
+    expect(FOOTER_NAV_ITEMS.map((item) => item.href)).toEqual(["#onboarding", "/about"]);
   });
 
   it("filterEntriesByRole 过滤分组和独立项", () => {

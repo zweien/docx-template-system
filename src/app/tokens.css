@@ -48,7 +48,8 @@
   --color-text-primary: #F7F8F8;
   --color-text-secondary: #D0D6E0;
   --color-text-muted: #8A8F98;
-  --color-text-dim: #62666D;
+  /* 最弱一档文字仍需在 background/sidebar 上达到 4.5:1 */
+  --color-text-dim: #7D828C;
 
   /* Semantic status */
   --color-success: #10B981;
@@ -104,7 +105,7 @@
   --color-text-primary: #101115;
   --color-text-secondary: #373B45;
   --color-text-muted: #62666D;
-  --color-text-dim: #8A8F98;
+  --color-text-dim: #676C77;
   --color-destructive: #DC2626;
   --color-destructive-foreground: #FFFFFF;
 }

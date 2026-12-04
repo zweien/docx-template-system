@@ -25,6 +25,8 @@ vi.mock("next/image", () => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
+  // Sidebar 经 useTour 间接使用 useRouter
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -102,5 +104,26 @@ describe("Sidebar", () => {
 
     // "生成记录" is inside the 模板与表单 group which auto-expands when there's no active child
     expect(screen.getByRole("link", { name: "生成记录" })).toHaveClass("border-transparent");
+  });
+
+  it("进入管理后台路由时应自动展开管理后台分组并高亮当前页", () => {
+    mockUsePathname.mockReturnValue("/admin/users");
+    mockUseSession.mockReturnValue({ data: { user: { role: "ADMIN" satisfies Role } } });
+
+    render(<Sidebar />);
+
+    expect(screen.getByRole("link", { name: "用户管理" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("折叠后分组内的每个入口仍可到达", () => {
+    mockUseNavigationState.mockReturnValue({
+      collapsed: true,
+      toggleCollapsed: vi.fn(),
+    });
+
+    render(<Sidebar />);
+
+    expect(screen.getByRole("link", { name: "我要填表" })).toHaveAttribute("href", "/generate");
+    expect(screen.getByRole("link", { name: "我的草稿" })).toHaveAttribute("href", "/drafts");
   });
 });

@@ -35,10 +35,10 @@ export default async function LoginPage({
   return (
     <div className="w-full max-w-md">
       <div className="mb-6 text-center">
-        <p className="text-xs font-[510] uppercase tracking-[0.14em] text-[#7170ff]">
+        <p className="text-xs font-[510] uppercase tracking-[0.14em] text-primary">
           IDRL
         </p>
-        <h1 className="mt-2 text-[32px] font-[510] leading-[1.13] tracking-[-0.704px] text-[#f7f8f8]">
+        <h1 className="mt-2 text-[32px] font-[510] leading-[1.13] tracking-[-0.704px] text-foreground">
           文档填表系统
         </h1>
       </div>

@@ -56,7 +56,7 @@ export function UserNav() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" className="relative h-9 w-9 rounded-full border border-border bg-muted/20 p-0 hover:bg-accent/70" />
+          <Button variant="ghost" aria-label="账户菜单" className="relative h-9 w-9 rounded-full border border-border bg-muted/20 p-0 hover:bg-accent/70" />
         }
       >
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-[510] text-foreground">
@@ -80,11 +80,7 @@ export function UserNav() {
           <Settings />
           个人设置
         </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={isLoggingOut}
-          onClick={handleLogout}
-        >
+        <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
           <LogOut />
           {isLoggingOut ? "退出中..." : "退出登录"}
         </DropdownMenuItem>

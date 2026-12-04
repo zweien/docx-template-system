@@ -36,7 +36,7 @@ export function WelcomeDialog({ open, onStart, onSkip }: WelcomeDialogProps) {
         <div className="flex flex-col gap-2 mt-4">
           <Button onClick={onStart}>开始引导（约 2 分钟）</Button>
           <Button variant="ghost" className="text-muted-foreground" onClick={onSkip}>
-            跳过，稍后再看
+            跳过引导
           </Button>
         </div>
       </DialogContent>

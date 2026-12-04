@@ -35,7 +35,7 @@ const devBypassAuth = process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === "true";
 function RoleLabel({ role }: { role: Role }) {
   if (role === "ADMIN") {
     return (
-      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-400">
+      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
         管理员
       </span>
     );
@@ -59,7 +59,7 @@ function DingTalkLoginButton() {
     <button
       onClick={handleClick}
       disabled={isLoading}
-      className="inline-flex h-8 w-full items-center justify-center rounded-md border border-[rgb(255_255_255_/_0.08)] bg-[rgb(255_255_255_/_0.02)] px-2.5 text-sm font-[510] text-foreground transition-colors hover:bg-muted/50 disabled:opacity-45"
+      className="inline-flex h-8 w-full items-center justify-center rounded-md border border-border bg-card px-2.5 text-sm font-[510] text-foreground transition-colors hover:bg-muted/50 disabled:opacity-45"
     >
       {isLoading ? (
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-blue-500" />
@@ -92,12 +92,12 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled, version }: LoginCli
   }
 
   return (
-    <Card className="w-full max-w-md border-[rgb(255_255_255_/_0.08)] bg-[rgb(255_255_255_/_0.02)]">
+    <Card className="w-full max-w-md border-border bg-card">
       <CardHeader className="text-center">
         <CardTitle className="text-2xl font-[510] tracking-[-0.35px]">
           开发模式登录
         </CardTitle>
-        <CardDescription className="text-[#8a8f98]">
+        <CardDescription className="text-muted-foreground">
           选择用户一键登录，无需 Authentik
         </CardDescription>
       </CardHeader>
@@ -117,7 +117,7 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled, version }: LoginCli
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
                       isLoggingIn
-                        ? "border-[#7170ff]/50 bg-[#7170ff]/10 text-foreground"
+                        ? "border-ring bg-primary/10 text-foreground"
                         : loggingInEmail !== null
                           ? "cursor-not-allowed border-border bg-transparent text-muted-foreground opacity-50"
                           : "border-border bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -133,7 +133,7 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled, version }: LoginCli
                       <RoleLabel role={user.role} />
                     </span>
                     {isLoggingIn ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7170ff]" />
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
                     ) : (
                       <LogIn className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                     )}
@@ -158,7 +158,7 @@ function DevLoginForm({ users, callbackUrl, dingtalkEnabled, version }: LoginCli
           )}
         </div>
 
-        <p className="mt-4 text-center text-xs text-[#62666d]">
+        <p className="mt-4 text-center text-xs text-text-dim">
           ⚠️ 开发绕过模式（DEV_BYPASS_AUTH=true）· v
           {version ?? process.env.NEXT_PUBLIC_APP_VERSION}
         </p>
@@ -194,18 +194,18 @@ function AuthentikLoginForm({
   }
 
   return (
-    <Card className="w-full max-w-md border-[rgb(255_255_255_/_0.08)] bg-[rgb(255_255_255_/_0.02)]">
+    <Card className="w-full max-w-md border-border bg-card">
       <CardHeader className="text-center">
         <CardTitle className="text-2xl font-[510] tracking-[-0.35px]">
           登录
         </CardTitle>
-        <CardDescription className="text-[#8a8f98]">
+        <CardDescription className="text-muted-foreground">
           使用统一认证中心登录 IDRL填表系统
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <p className="text-sm text-[#8a8f98]">
+          <p className="text-sm text-muted-foreground">
             登录认证由统一认证中心负责，系统内部权限继续按本地角色控制。
           </p>
           <button
@@ -230,7 +230,7 @@ function AuthentikLoginForm({
             </>
           )}
         </div>
-        <p className="mt-4 text-center text-xs text-[#62666d]">
+        <p className="mt-4 text-center text-xs text-text-dim">
           v{version ?? process.env.NEXT_PUBLIC_APP_VERSION}
         </p>
       </CardContent>

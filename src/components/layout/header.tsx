@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { HelpCircle, Search } from "lucide-react";
 import { useTour } from "@/components/onboarding/use-tour";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const routeTitleOverrides: Record<string, string> = {
   "/ai-agent2": "智能助手",
   "/settings": "个人设置",
   "/templates/new": "上传模板",
+  "/notifications": "通知",
 };
 
 function getHeaderTitle(pathname: string): string {
@@ -42,12 +43,24 @@ function isTypingElement(target: EventTarget | null): boolean {
   return tagName === "input" || tagName === "textarea" || tagName === "select";
 }
 
+// 快捷键提示跟随平台：目标用户多为 Windows，显示 ⌘ 会误导
+function useIsMac() {
+  const [isMac, setIsMac] = useState(false);
+
+  useEffect(() => {
+    setIsMac(/Mac|iPhone|iPad|iPod/.test(navigator.userAgent));
+  }, []);
+
+  return isMac;
+}
+
 function OnboardingTrigger() {
   const { start, isActive } = useTour();
   return (
     <button
       onClick={isActive ? undefined : start}
       disabled={isActive}
+      aria-label="新手引导"
       className={cn(
         "flex h-8 w-8 items-center justify-center rounded-md transition-colors",
         "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -62,8 +75,8 @@ function OnboardingTrigger() {
 
 export function Header() {
   const pathname = usePathname();
-  const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
+  const isMac = useIsMac();
 
   const title = getHeaderTitle(pathname);
 
@@ -73,35 +86,13 @@ export function Header() {
     const mod = e.metaKey || e.ctrlKey;
     if (!mod) return;
 
-    const key = e.key;
-
-    if (key.toLowerCase() === "k") {
+    // 只绑定搜索。Ctrl/⌘+1..9 是浏览器切换标签页的保留快捷键，页面拦不住
+    const key = e.key.toLowerCase();
+    if (key === "k" || key === "/") {
       e.preventDefault();
       setSearchOpen((v) => !v);
-      return;
     }
-
-    // Navigation shortcuts
-    const navMap: Record<string, string> = {
-      "1": "/templates",
-      "2": "/data",
-      "3": "/records",
-      "4": "/collections",
-      "5": "/reports/drafts",
-    };
-
-    if (navMap[key]) {
-      e.preventDefault();
-      router.push(navMap[key]);
-      return;
-    }
-
-    // Help shortcut
-    if (key === "/") {
-      e.preventDefault();
-      setSearchOpen(true);
-    }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     document.addEventListener("keydown", handleKeyDown);
@@ -125,7 +116,7 @@ export function Header() {
           <Search className="h-3.5 w-3.5" />
           <span>搜索...</span>
           <kbd className="rounded border border-border bg-muted/50 px-1 py-0.5 font-mono text-[10px] text-muted-foreground">
-            ⌘K
+            {isMac ? "⌘" : "Ctrl"} K
           </kbd>
         </button>
 

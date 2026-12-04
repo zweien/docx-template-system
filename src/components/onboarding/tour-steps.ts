@@ -24,7 +24,7 @@ export const tourSteps: DriveStep[] = [
     element: "#header-search",
     popover: {
       title: "全局搜索",
-      description: "点击搜索框或按 ⌘K 可以快速搜索模板、记录和功能。",
+      description: "点击顶部搜索框，或按 Ctrl+K（Mac 为 ⌘K），可以快速搜索模板、记录和数据。",
       side: "bottom",
       align: "start",
     },
@@ -51,9 +51,9 @@ export const tourSteps: DriveStep[] = [
   {
     element: "#template-list",
     popover: {
-      title: "模板库",
+      title: "我要填表",
       description:
-        "浏览所有可用模板。点击模板卡片即可进入表单填写页面。管理员可以上传和配置新模板。",
+        "这里列出所有可填写的模板，点击模板卡片即可开始填写并生成文档。模板的上传和配置在「模板库」中完成（需要管理员权限）。",
       side: "bottom",
       align: "start",
     },

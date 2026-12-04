@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Header } from "./header";
 
 const mockUsePathname = vi.fn();
+const mockPush = vi.fn();
 
 type DialogProps = {
   readonly open: boolean;
@@ -11,7 +12,7 @@ type DialogProps = {
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
 
 vi.mock("@/components/layout/mobile-nav", () => ({
@@ -30,9 +31,9 @@ vi.mock("@/components/layout/user-nav", () => ({
   UserNav: () => <div data-testid="user-nav">user-nav</div>,
 }));
 
-vi.mock("@/components/data/global-search-dialog", () => ({
-  GlobalSearchDialog: ({ open, onClose }: DialogProps) => (
-    <div data-testid="global-search-dialog" data-open={open ? "true" : "false"}>
+vi.mock("@/components/layout/command-palette", () => ({
+  CommandPalette: ({ open, onClose }: DialogProps) => (
+    <div data-testid="command-palette" data-open={open ? "true" : "false"}>
       {open ? <button onClick={onClose}>关闭搜索</button> : null}
     </div>
   ),
@@ -74,7 +75,7 @@ describe("Header", () => {
   it("Ctrl/Cmd + K 应切换全局搜索弹窗", () => {
     render(<Header />);
 
-    const dialog = screen.getByTestId("global-search-dialog");
+    const dialog = screen.getByTestId("command-palette");
     expect(dialog).toHaveAttribute("data-open", "false");
 
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
@@ -97,7 +98,7 @@ describe("Header", () => {
 
     fireEvent.keyDown(input, { key: "k", ctrlKey: true });
 
-    expect(screen.getByTestId("global-search-dialog")).toHaveAttribute("data-open", "false");
+    expect(screen.getByTestId("command-palette")).toHaveAttribute("data-open", "false");
   });
 
   it("路径匹配到导航项时应显示对应标题", () => {
@@ -122,5 +123,21 @@ describe("Header", () => {
     render(<Header />);
 
     expect(screen.getByRole("heading", { level: 1, name: "个人设置" })).toBeInTheDocument();
+  });
+
+  it("通知页应显示覆盖标题", () => {
+    mockUsePathname.mockReturnValue("/notifications");
+
+    render(<Header />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "通知" })).toBeInTheDocument();
+  });
+
+  it("Ctrl + 数字是浏览器切换标签的保留快捷键，不应绑定导航", () => {
+    render(<Header />);
+
+    fireEvent.keyDown(document, { key: "1", ctrlKey: true });
+
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

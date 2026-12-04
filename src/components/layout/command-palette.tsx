@@ -227,13 +227,11 @@ export function CommandPalette({
     [router, handleClose]
   );
 
-  const handleSelectReportTemplate = useCallback(
-    (id: string) => {
-      handleClose();
-      router.push(`/reports/templates/${id}`);
-    },
-    [router, handleClose]
-  );
+  // 报告模板只有列表页，没有独立详情页
+  const handleSelectReportTemplate = useCallback(() => {
+    handleClose();
+    router.push("/reports/templates");
+  }, [router, handleClose]);
 
   const handleSelectRecentSearch = useCallback((q: string) => {
     setQuery(q);
@@ -322,12 +320,9 @@ export function CommandPalette({
           </>
         )}
 
-        {/* Search mode: recent searches */}
+        {/* Search mode (empty query): recent searches + quick navigation */}
         {!isCommandMode && !searchQuery.trim() && !isLoading && (
           <>
-            {recentSearches.length === 0 && (
-              <CommandEmpty>输入关键词开始搜索</CommandEmpty>
-            )}
             {recentSearches.length > 0 && (
               <CommandGroup heading="最近搜索">
                 {recentSearches.map((q) => (
@@ -339,15 +334,30 @@ export function CommandPalette({
                     <Clock className="h-4 w-4 text-muted-foreground" />
                     <span className="flex-1 truncate">{q}</span>
                     <button
-                      className="ml-auto p-0.5 rounded hover:bg-muted"
+                      type="button"
+                      aria-label={`移除搜索记录“${q}”`}
+                      className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={(e) => handleRemoveRecentSearch(q, e)}
                     >
-                      <X className="h-3 w-3 text-muted-foreground" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </CmdItem>
                 ))}
               </CommandGroup>
             )}
+            {/* 不输入 > 也能直接看到常用入口 */}
+            <CommandGroup heading="快速前往">
+              {commands.map((cmd) => (
+                <CmdItem
+                  key={cmd.id}
+                  value={`quick-${cmd.id} ${cmd.label} ${(cmd.keywords ?? []).join(" ")}`}
+                  onSelect={() => handleCommandSelect(cmd)}
+                >
+                  {cmd.icon}
+                  <span>{cmd.label}</span>
+                </CmdItem>
+              ))}
+            </CommandGroup>
           </>
         )}
 
@@ -475,11 +485,11 @@ export function CommandPalette({
           searchData.reportTemplates.length > 0 && (
             <CommandGroup heading="报告模板">
               {searchData.reportTemplates.map((t) => (
-                <CmdItem
-                  key={`rpt-${t.id}`}
-                  value={`report-${t.id}-${t.name}`}
-                  onSelect={() => handleSelectReportTemplate(t.id)}
-                >
+                  <CmdItem
+                    key={`rpt-${t.id}`}
+                    value={`report-${t.id}-${t.name}`}
+                    onSelect={() => handleSelectReportTemplate()}
+                  >
                   <BookOpen className="h-4 w-4 text-muted-foreground" />
                   <span className="flex-1 truncate">
                     <span className="font-medium">{t.name}</span>
@@ -494,6 +504,9 @@ export function CommandPalette({
             </CommandGroup>
           )}
       </CommandList>
+      <div className="border-t border-border px-3 py-1.5 text-xs text-text-dim">
+        输入关键词搜索模板、记录和数据；输入 <kbd className="font-mono">&gt;</kbd> 切换到命令
+      </div>
       </Command>
     </CommandDialog>
   );

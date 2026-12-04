@@ -13,8 +13,21 @@ import { AIChatSidebar } from "@/modules/reports/components/editor/ai/AIChatSide
 import { useEditorAIStore } from "@/modules/reports/components/editor/ai/useEditorAIStore";
 import { AIActionForm } from "@/modules/reports/components/editor/ai/AIActionForm";
 import type { EditorAIActionItem } from "@/types/editor-ai";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 import { Streamdown } from "streamdown";
 import type { ReportTemplateStructure } from "@/modules/reports/types";
 
@@ -33,7 +46,7 @@ function EditorContent() {
     return () => window.removeEventListener("error", handler);
   }, []);
   const {
-    draft, activeSection, saveStatus, collaboratorIds,
+    draft, activeSection, isDirty, saveStatus, collaboratorIds,
     setActiveSection, updateSection,
     updateContext, updateTitle, toggleSection, save, exportDocx,
     setCollaborators,
@@ -61,6 +74,34 @@ function EditorContent() {
   const [rightTab, setRightTab] = useState<"outline" | "ai">("outline");
   const [aiFormOpen, setAIFormOpen] = useState(false);
   const [editingAction, setEditingAction] = useState<EditorAIActionItem | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [importConfirmOpen, setImportConfirmOpen] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [pendingImport, setPendingImport] = useState<any>(null);
+  const [backConfirmOpen, setBackConfirmOpen] = useState(false);
+
+  const handleExport = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      await exportDocx();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "导出失败，请稍后重试");
+    } finally {
+      setIsExporting(false);
+    }
+  }, [exportDocx]);
+
+  // 有未保存的修改时，离开页面前提醒用户
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    if (isDirty && saveStatus !== "saved") {
+      window.addEventListener("beforeunload", handler);
+    }
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty, saveStatus]);
 
   const scheduleAutoSave = useCallback(() => {
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
@@ -83,15 +124,23 @@ function EditorContent() {
     reader.onload = () => {
       try {
         const payload = JSON.parse(reader.result as string);
-        useReportDraftStore.getState().importPayload(payload);
-        scheduleAutoSave();
+        setPendingImport(payload);
+        setImportConfirmOpen(true);
       } catch {
-        alert("无效的 JSON 文件");
+        toast.error("无效的 JSON 文件");
       }
     };
     reader.readAsText(file);
     e.target.value = "";
-  }, [scheduleAutoSave]);
+  }, []);
+
+  const confirmImportPayload = useCallback(() => {
+    if (!pendingImport) return;
+    useReportDraftStore.getState().importPayload(pendingImport);
+    scheduleAutoSave();
+    setImportConfirmOpen(false);
+    setPendingImport(null);
+  }, [pendingImport, scheduleAutoSave]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -313,8 +362,10 @@ function EditorContent() {
     setIsEditingPrompt(false);
   }, [activePrompt]);
 
+  // 负边距吃掉 main 的内边距，高度到视口底部，操作栏贴底
   return (
-    <div className="flex h-[calc(100vh-8rem)] -m-4 sm:-m-6">
+    <div className="flex h-[calc(100vh-2.5rem)] flex-col -m-4 sm:-m-6 sm:h-[calc(100vh-2rem)]">
+      <div className="flex flex-1 min-h-0">
       {/* 左侧：章节面板 */}
       <div
         className={`shrink-0 border-r border-border bg-card overflow-y-auto overflow-x-hidden transition-[width] duration-200 ${leftCollapsed ? "w-0 border-r-0" : "w-60"}`}
@@ -326,26 +377,32 @@ function EditorContent() {
               <PanelLeftClose width="14" height="14" />
             </button>
           </div>
-          <div className="space-y-1">
-            {sections.map((sec) => (
-              <div key={sec.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={!!draft.sectionEnabled[sec.id]}
-                  onChange={() => { toggleSection(sec.id); scheduleAutoSave(); }}
-                  className="rounded border-border"
-                />
-                <button
-                  onClick={() => setActiveSection(sec.id)}
-                  className={`flex-1 text-left text-sm px-2 py-1 rounded ${
-                    activeSection === sec.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
-                  }`}
-                >
-                  {sec.title || sec.id}
-                </button>
-              </div>
-            ))}
-          </div>
+          <TooltipProvider delay={300}>
+            <div className="space-y-1">
+              {sections.map((sec) => (
+                <div key={sec.id} className="flex items-center gap-2">
+                  <Tooltip>
+                    <TooltipTrigger render={<span className="inline-flex" />}>
+                      <Checkbox
+                        checked={!!draft.sectionEnabled[sec.id]}
+                        onCheckedChange={() => { toggleSection(sec.id); scheduleAutoSave(); }}
+                        aria-label="导出时包含此章节"
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>导出时包含此章节</TooltipContent>
+                  </Tooltip>
+                  <button
+                    onClick={() => setActiveSection(sec.id)}
+                    className={`flex-1 text-left text-sm px-2 py-1 rounded ${
+                      activeSection === sec.id ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                    }`}
+                  >
+                    {sec.title || sec.id}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </TooltipProvider>
 
           {structure.context_vars?.length > 0 && (
             <>
@@ -402,7 +459,18 @@ function EditorContent() {
             <OnlineUsers />
             {saveStatus === "saving" ? <span className="text-xs text-muted-foreground">保存中...</span>
               : saveStatus === "saved" ? <span className="text-xs text-muted-foreground">已保存</span>
-              : saveStatus === "error" ? <span className="text-xs text-destructive">保存失败</span> : null}
+              : saveStatus === "error" ? (
+                <span className="flex items-center gap-1 text-xs text-destructive">
+                  保存失败
+                  <button
+                    type="button"
+                    onClick={() => save()}
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
+                    重试
+                  </button>
+                </span>
+              ) : null}
             <button
               onClick={() => setShareOpen(true)}
               className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
@@ -594,16 +662,68 @@ function EditorContent() {
           </div>
         </div>
       )}
+      </div>
 
       {/* 底部操作栏 */}
-      <div className="fixed bottom-0 right-0 flex items-center gap-2 border-t border-border bg-card px-6 py-3"
-           style={{ left: "var(--sidebar-width, 16rem)" }}>
-        <button onClick={() => router.push("/reports/drafts")} className="rounded border border-border px-4 py-1.5 text-sm hover:bg-muted">返回</button>
-        <button onClick={save} className="rounded border border-border px-4 py-1.5 text-sm hover:bg-muted">保存</button>
-        <button onClick={() => importInputRef.current?.click()} className="rounded border border-border px-4 py-1.5 text-sm hover:bg-muted">导入 Payload</button>
+      <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-4 py-2">
+        <LinkButton
+          href="/reports/drafts"
+          variant="outline"
+          onClick={(e) => {
+            if (isDirty && saveStatus !== "saved") {
+              e.preventDefault();
+              setBackConfirmOpen(true);
+            }
+          }}
+        >
+          返回
+        </LinkButton>
+        <Button variant="outline" onClick={() => save()}>保存</Button>
+        <Button variant="outline" onClick={() => importInputRef.current?.click()}>导入 JSON</Button>
         <input ref={importInputRef} type="file" accept=".json" onChange={handleImportPayload} className="hidden" />
-        <button onClick={exportDocx} className="rounded bg-primary px-4 py-1.5 text-sm text-primary-foreground hover:bg-primary/90">导出 .docx</button>
+        <Button onClick={handleExport} disabled={isExporting}>
+          {isExporting ? (
+            <>
+              <Spinner className="size-3" />
+              导出中...
+            </>
+          ) : (
+            "导出 .docx"
+          )}
+        </Button>
       </div>
+
+      <AlertDialog open={importConfirmOpen} onOpenChange={setImportConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>导入 JSON</AlertDialogTitle>
+            <AlertDialogDescription>
+              导入将覆盖当前各章节的内容，确定继续吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmImportPayload}>确认导入</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={backConfirmOpen} onOpenChange={setBackConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>有未保存的更改</AlertDialogTitle>
+            <AlertDialogDescription>
+              当前报告尚未保存，离开后未保存的修改将丢失。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>继续编辑</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => router.push("/reports/drafts")}>
+              放弃并离开
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ShareDialog
         draftId={draft.id}

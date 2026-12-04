@@ -47,7 +47,7 @@ function TableCaptionBlockRender({ block, editor }: ReactCustomBlockRenderProps<
 
   return (
     <div className="my-1 flex items-center justify-center gap-2">
-      <span className="text-xs text-[var(--text-tertiary)]">表题</span>
+      <span className="text-xs text-muted-foreground">表题</span>
       <input
         ref={inputRef}
         type="text"
@@ -56,7 +56,7 @@ function TableCaptionBlockRender({ block, editor }: ReactCustomBlockRenderProps<
         onKeyDown={(e) => e.stopPropagation()}
         onKeyUp={(e) => e.stopPropagation()}
         placeholder="输入表格标题…"
-        className="w-64 border-b border-[var(--border-standard)] bg-transparent px-1 py-0.5 text-center text-sm text-[var(--text-primary)] placeholder-[var(--text-quaternary)] focus:border-[var(--brand)] focus:outline-none"
+        className="w-64 border-b border-border bg-transparent px-1 py-0.5 text-center text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
       />
     </div>
   );

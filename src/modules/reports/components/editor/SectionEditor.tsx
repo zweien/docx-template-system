@@ -20,8 +20,8 @@ import { AIActionButton } from "./ai/AIActionButton";
 import { PinSelectionButton } from "./ai/PinSelectionButton";
 import { AIActionDialog } from "./ai/AIActionDialog";
 import type { EditorAIActionItem } from "@/types/editor-ai";
-import { en as coreDictionary } from "@blocknote/core/locales";
-import { en as aiDictionary } from "@blocknote/xl-ai/locales";
+import { zh as coreDictionary } from "@blocknote/core/locales";
+import { zh as aiDictionary } from "@blocknote/xl-ai/locales";
 import {
   engineToBlocknoteBlocks,
   type EngineBlock,

@@ -40,7 +40,7 @@ interface ReportDraftStore {
   updateContext: (key: string, value: string) => void;
   updateTitle: (title: string) => void;
   toggleSection: (id: string) => void;
-  save: () => Promise<void>;
+  save: () => Promise<boolean>;
   exportDocx: () => Promise<void>;
   importPayload: (payload: Payload) => void;
   setCollaboratorIds: (ids: string[]) => void;
@@ -105,7 +105,7 @@ export const useReportDraftStore = create<ReportDraftStore>((set, get) => ({
 
   save: async () => {
     const { draft } = get();
-    if (!draft) return;
+    if (!draft) return false;
     set({ saveStatus: "saving" });
     try {
       const res = await fetch(`/api/reports/drafts/${draft.id}`, {
@@ -121,15 +121,21 @@ export const useReportDraftStore = create<ReportDraftStore>((set, get) => ({
       });
       if (!res.ok) throw new Error("保存失败");
       set({ isDirty: false, saveStatus: "saved" });
+      return true;
     } catch {
       set({ saveStatus: "error" });
+      return false;
     }
   },
 
   exportDocx: async () => {
     const { draft, save } = get();
     if (!draft) return;
-    await save();
+    const saved = await save();
+    if (!saved) {
+      // 保存失败时继续导出会导出旧内容，必须中止
+      throw new Error("保存失败，已取消导出，请重新保存后再导出");
+    }
     const res = await fetch(`/api/reports/drafts/${draft.id}/export`, { method: "POST" });
     if (!res.ok) {
       const errText = await res.text();

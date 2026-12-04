@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageHeader, FilterBar, EmptyState } from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { FileText } from "lucide-react";
 
 interface ReportDraft {
@@ -26,21 +28,40 @@ export default function ReportDraftsPage() {
   const [tab, setTab] = useState<Tab>("owned");
   const [drafts, setDrafts] = useState<ReportDraft[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
 
-  useEffect(() => {
+  const loadDrafts = useCallback((currentTab: Tab) => {
     setLoading(true);
-    fetch(`/api/reports/drafts?filter=${tab}`)
+    setLoadError(false);
+    fetch(`/api/reports/drafts?filter=${currentTab}`)
       .then((r) => r.json())
-      .then((json) => { if (json.success) setDrafts(json.data); })
+      .then((json) => {
+        if (!json.success) throw new Error(json.error?.message || "加载失败");
+        setDrafts(json.data);
+      })
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }, [tab]);
+  }, []);
+
+  useEffect(() => {
+    loadDrafts(tab);
+  }, [tab, loadDrafts]);
 
   const handleDelete = async (id: string) => {
     if (!confirm("确定删除此草稿？")) return;
-    await fetch(`/api/reports/drafts/${id}`, { method: "DELETE" });
-    setDrafts((prev) => prev.filter((d) => d.id !== id));
+    try {
+      const res = await fetch(`/api/reports/drafts/${id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        toast.error(json?.error?.message || "删除失败，请重试");
+        return;
+      }
+      setDrafts((prev) => prev.filter((d) => d.id !== id));
+    } catch {
+      toast.error("删除失败，请重试");
+    }
   };
 
   const startRename = (d: ReportDraft) => {
@@ -81,7 +102,12 @@ export default function ReportDraftsPage() {
         onChange={(v) => setTab(v as Tab)}
       />
 
-      {drafts.length === 0 ? (
+      {loadError ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
+          <p className="text-sm text-destructive">加载报告草稿失败，请稍后重试</p>
+          <Button variant="outline" onClick={() => loadDrafts(tab)}>重试</Button>
+        </div>
+      ) : drafts.length === 0 ? (
         <EmptyState
           icon={FileText}
           title={tab === "owned" ? "暂无报告草稿" : "暂无能查看的共享草稿"}

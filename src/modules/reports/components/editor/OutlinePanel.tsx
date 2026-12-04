@@ -7,6 +7,7 @@ interface HeadingItem {
   text: string;
   level: number;
   sectionId: string;
+  sectionDisabled: boolean;
 }
 
 interface OutlinePanelProps {
@@ -30,7 +31,7 @@ function extractHeadings(
 ): HeadingItem[] {
   const headings: HeadingItem[] = [];
   for (const [sectionId, blocks] of Object.entries(sections)) {
-    if (sectionEnabled[sectionId] === false) continue;
+    const sectionDisabled = sectionEnabled[sectionId] === false;
     if (!Array.isArray(blocks)) continue;
     for (const block of blocks) {
       const b = block as BlockLike;
@@ -39,12 +40,13 @@ function extractHeadings(
           ? b.content
               .map((s) => (typeof s === "object" && s !== null && "text" in s ? String((s as Record<string, unknown>).text) : ""))
               .join("")
-          : "";
+        : "";
         headings.push({
           id: b.id,
           text,
           level: (b.props?.level as number) || 2,
           sectionId,
+          sectionDisabled,
         });
       }
     }
@@ -87,7 +89,7 @@ export function OutlinePanel({
                 isActive
                   ? "text-foreground hover:bg-muted"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+              } ${h.sectionDisabled ? "opacity-50" : ""}`}
               style={{ paddingLeft: `${8 + indent}px` }}
               title={h.text}
             >

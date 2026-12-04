@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 interface UserItem {
   id: string;
@@ -107,33 +115,25 @@ export function ShareDialog({
         body: JSON.stringify({ userId }),
       });
       const data = await res.json();
-      if (!res.ok) return;
+      if (!res.ok) {
+        toast.error(data.error || "移除协作者失败，请重试");
+        return;
+      }
       onCollaboratorsChange(data.collaborators);
     } catch {
-      // silent
+      toast.error("移除协作者失败，请重试");
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onClose}
-    >
-      <div
-        className="bg-card border rounded-lg p-4 w-80 shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold">共享协作者</h3>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground text-lg"
-          >
-            &times;
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>共享协作者</DialogTitle>
+          <DialogDescription>
+            搜索并添加可协同编辑此草稿的用户。
+          </DialogDescription>
+        </DialogHeader>
         {error && (
           <p className="text-xs text-destructive mb-2">{error}</p>
         )}
@@ -144,7 +144,7 @@ export function ShareDialog({
             placeholder="搜索用户名或邮箱..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            className="w-full rounded border px-2 py-1 text-sm bg-background"
+            className="w-full rounded border border-border bg-background px-2 py-1 text-sm outline-none focus:border-ring"
           />
           {showCandidates && candidates.length > 0 && (
             <div className="absolute z-10 w-full mt-1 bg-popover border border-border rounded-md shadow-2xl ring-1 ring-border/50 max-h-40 overflow-y-auto">
@@ -195,7 +195,7 @@ export function ShareDialog({
         ) : (
           <p className="text-xs text-muted-foreground">暂无协作者</p>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

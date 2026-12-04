@@ -68,13 +68,13 @@ function MermaidBlockRender({ block, editor }: ReactCustomBlockRenderProps<any>)
 
   return (
     <div
-      className="my-2 rounded-lg border border-[var(--border-standard)] bg-[var(--bg-surface)]"
+      className="my-2 rounded-lg border border-border bg-background-subtle"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       {/* Hover toolbar */}
-      <div className="flex items-center justify-between border-b border-[var(--border-standard)] px-3 py-1.5">
-        <span className="text-xs font-medium text-[var(--text-secondary)]">Mermaid</span>
+      <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Mermaid</span>
         <div
           className={`flex gap-1 transition-opacity ${hovered || mode === "preview" ? "opacity-100" : "opacity-0"}`}
         >
@@ -83,8 +83,8 @@ function MermaidBlockRender({ block, editor }: ReactCustomBlockRenderProps<any>)
             onClick={() => setMode("code")}
             className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
               mode === "code"
-                ? "bg-[var(--brand)] text-white"
-                : "bg-[var(--border-standard)] text-[var(--text-primary)] hover:bg-[var(--border-subtle)]"
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground hover:bg-surface-hover"
             }`}
           >
             代码
@@ -94,8 +94,8 @@ function MermaidBlockRender({ block, editor }: ReactCustomBlockRenderProps<any>)
             onClick={() => setMode("preview")}
             className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
               mode === "preview"
-                ? "bg-[var(--brand)] text-white"
-                : "bg-[var(--border-standard)] text-[var(--text-primary)] hover:bg-[var(--border-subtle)]"
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground hover:bg-surface-hover"
             }`}
           >
             预览
@@ -112,7 +112,7 @@ function MermaidBlockRender({ block, editor }: ReactCustomBlockRenderProps<any>)
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             placeholder="graph TD&#10;  A --> B"
-            className="min-h-[120px] w-full resize-y rounded border border-[var(--border-standard)] bg-[var(--bg-panel)] p-3 font-mono text-sm text-[var(--text-primary)] placeholder-[var(--text-tertiary)] focus:border-[var(--brand)] focus:outline-none"
+            className="min-h-[120px] w-full resize-y rounded border border-border bg-background p-3 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
             rows={Math.max(5, localCode.split("\n").length + 1)}
           />
         ) : (

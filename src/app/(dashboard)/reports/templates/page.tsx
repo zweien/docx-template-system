@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/shared";
+import { toast } from "sonner";
 import { FileText } from "lucide-react";
 
 interface PromptMeta {
@@ -43,6 +44,7 @@ export default function ReportTemplatesPage() {
   const router = useRouter();
   const [templates, setTemplates] = useState<ReportTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
 
@@ -50,12 +52,22 @@ export default function ReportTemplatesPage() {
   const [promptTemplateId, setPromptTemplateId] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<PromptMeta[]>([]);
 
-  useEffect(() => {
+  const loadTemplates = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     fetch("/api/reports/templates")
       .then((r) => r.json())
-      .then((json) => { if (json.success) setTemplates(json.data); })
+      .then((json) => {
+        if (!json.success) throw new Error(json.error?.message || "加载失败");
+        setTemplates(json.data);
+      })
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadTemplates();
+  }, [loadTemplates]);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -69,8 +81,17 @@ export default function ReportTemplatesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm("确定删除此模板？")) return;
-    await fetch(`/api/reports/templates/${id}`, { method: "DELETE" });
-    setTemplates((prev) => prev.filter((t) => t.id !== id));
+    try {
+      const res = await fetch(`/api/reports/templates/${id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        toast.error(json?.error?.message || "删除失败，请重试");
+        return;
+      }
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+    } catch {
+      toast.error("删除失败，请重试");
+    }
   };
 
   const handleCreateDraft = async (templateId: string) => {
@@ -160,7 +181,12 @@ export default function ReportTemplatesPage() {
           </label>
         }
       />
-      {templates.length === 0 ? (
+      {loadError ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
+          <p className="text-sm text-destructive">加载报告模板失败，请稍后重试</p>
+          <Button variant="outline" onClick={loadTemplates}>重试</Button>
+        </div>
+      ) : templates.length === 0 ? (
         <EmptyState
           icon={FileText}
           title="暂无报告模板"

@@ -60,9 +60,9 @@ export function ActivityStream({ tableId, liveActivities }: ActivityStreamProps)
   }, [liveActivities]);
 
   return (
-    <div className="flex w-72 flex-col border-l border-[rgb(255_255_255_/_0.08)] bg-[rgb(255_255_255_/_0.02)]">
-      <div className="border-b border-[rgb(255_255_255_/_0.08)] p-3">
-        <h3 className="text-sm font-[510] text-[#f7f8f8]">活动动态</h3>
+    <div className="flex w-72 flex-col border-l border-border bg-muted">
+      <div className="border-b border-border p-3">
+        <h3 className="text-sm font-[510] text-foreground">活动动态</h3>
       </div>
       <ScrollArea className="flex-1">
         <div className="space-y-3 p-3">
@@ -70,17 +70,17 @@ export function ActivityStream({ tableId, liveActivities }: ActivityStreamProps)
           {liveActivities.map((activity) => (
             <div key={activity.id} className="flex gap-2 text-xs">
               <div className="flex flex-col items-center">
-                <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#7170ff]" />
-                <div className="w-px flex-1 bg-[rgb(255_255_255_/_0.08)]" />
+                <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-500" />
+                <div className="w-px flex-1 bg-border" />
               </div>
               <div className="flex-1 pb-2">
-                <div className="text-[#d0d6e0]">
+                <div className="text-text-secondary">
                   {activity.userName || "用户"}
                   {activity.action === "updated" && ` 更新了 ${activity.fieldLabel ?? ""}`}
                   {activity.action === "created" && " 创建了记录"}
                   {activity.action === "deleted" && " 删除了记录"}
                 </div>
-                <div className="mt-0.5 text-[#8a8f98]">
+                <div className="mt-0.5 text-muted-foreground">
                   {formatTimeAgo(activity.timestamp)}
                 </div>
               </div>
@@ -96,16 +96,16 @@ export function ActivityStream({ tableId, liveActivities }: ActivityStreamProps)
             history.map((entry) => (
               <div key={entry.id} className="flex gap-2 text-xs">
                 <div className="flex flex-col items-center">
-                  <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[rgb(255_255_255_/_0.28)]" />
-                  <div className="w-px flex-1 bg-[rgb(255_255_255_/_0.08)]" />
+                  <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-border-hover" />
+                  <div className="w-px flex-1 bg-border" />
                 </div>
                 <div className="flex-1 pb-2">
-                  <div className="text-[#d0d6e0]">
-                    <span className="font-[510] text-[#f7f8f8]">{entry.changedByName || "用户"}</span>
+                  <div className="text-text-secondary">
+                    <span className="font-[510] text-foreground">{entry.changedByName || "用户"}</span>
                     {" 更新了 "}
                     <span className="font-[510]">{entry.fieldLabel}</span>
                   </div>
-                  <div className="mt-0.5 text-[#8a8f98]">
+                  <div className="mt-0.5 text-muted-foreground">
                     {formatTimeAgo(entry.changedAt)}
                   </div>
                 </div>

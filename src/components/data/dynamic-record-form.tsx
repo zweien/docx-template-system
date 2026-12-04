@@ -126,6 +126,16 @@ function serializeRelationSubtableValue(
   return items;
 }
 
+/**
+ * 数字输入的空值/非法值统一归一为 null。
+ * 不能用 z.coerce.number()：它会把 null 强转成 0，导致清空的数字字段被存成 0。
+ */
+function numberFieldValue(v: unknown): number | null {
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
 export function DynamicRecordForm({
   tableId: _tableId,
   fields,
@@ -146,7 +156,10 @@ export function DynamicRecordForm({
 
         switch (field.type) {
           case FieldType.NUMBER:
-            fieldSchema = z.coerce.number().nullable().optional();
+            fieldSchema = z.preprocess(
+              numberFieldValue,
+              z.number({ message: `${field.label}必须是数字` }).nullable().optional()
+            );
             break;
           case FieldType.DATE:
             fieldSchema = z.string().nullable().optional();
@@ -186,7 +199,13 @@ export function DynamicRecordForm({
 
         if (field.required) {
           if (field.type === FieldType.NUMBER) {
-            fieldSchema = z.coerce.number({ message: `${field.label}必须是数字` });
+            fieldSchema = z.preprocess(
+              numberFieldValue,
+              z
+                .number({ message: `${field.label}必须是数字` })
+                .nullable()
+                .refine((v) => v !== null, { message: `${field.label}不能为空` })
+            );
           } else if (field.type === FieldType.MULTISELECT) {
             fieldSchema = z.array(z.string()).min(1, { message: `${field.label}至少选择一项` });
           } else if (field.type === FieldType.RELATION_SUBTABLE) {
@@ -434,9 +453,9 @@ export function DynamicRecordForm({
               id={field.key}
               checked={!!watch(field.key)}
               onChange={(e) => setValue(field.key, e.target.checked)}
-              className="h-4 w-4 rounded border-zinc-300"
+              className="h-4 w-4 rounded border-border"
             />
-            <label htmlFor={field.key} className="text-sm text-zinc-600">
+            <label htmlFor={field.key} className="text-sm text-muted-foreground">
               {watch(field.key) ? "是" : "否"}
             </label>
           </div>
@@ -481,11 +500,11 @@ export function DynamicRecordForm({
         <div key={field.id ?? field.key} className="grid gap-2">
           <Label htmlFor={field.key} className="flex items-center gap-1">
             {field.label}
-            {field.required && <span className="text-red-500">*</span>}
+            {field.required && <span className="text-destructive">*</span>}
           </Label>
           {renderField(field)}
           {errors[field.key] && (
-            <p className="text-sm text-red-500">
+            <p className="text-sm text-destructive">
               {errors[field.key]?.message as string}
             </p>
           )}
@@ -493,7 +512,7 @@ export function DynamicRecordForm({
       ))}
 
       {error && (
-        <div className="p-3 text-sm text-red-500 bg-red-50 rounded-md">
+        <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
           {error}
         </div>
       )}

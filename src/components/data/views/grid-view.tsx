@@ -2,6 +2,16 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronRight, Download, Expand, GripVertical, Loader2, MessageSquare, Plus, Redo2, Search, Trash2, Undo2 } from "lucide-react";
 import { BatchActionBar } from "@/components/data/batch-action-bar";
@@ -77,6 +87,7 @@ interface GridViewProps {
   fields: DataFieldItem[];
   records: DataRecordItem[];
   isLoading: boolean;
+  recordsError?: boolean;
   isAdmin: boolean;
   filters: FilterGroup[];
   sorts: SortConfig[];
@@ -153,6 +164,29 @@ function groupRecords(
   }
 
   return groups;
+}
+
+// ─── Paste validation helper ────────────────────────────────────────────────
+
+function parsePastedCellValue(
+  field: DataFieldItem,
+  text: string
+): { value: unknown } | { error: string } {
+  if (field.type === FieldType.NUMBER) {
+    const num = Number(text);
+    if (text.trim() === "" || isNaN(num)) {
+      return { error: `「${text.trim()}」不是有效的数字，无法粘贴到「${field.label}」列` };
+    }
+    return { value: num };
+  }
+  if (field.type === FieldType.SELECT) {
+    const labels = parseSelectOptions(field.options).map((option) => option.label);
+    if (!labels.includes(text)) {
+      return { error: `「${text}」不是「${field.label}」列的可选项，无法粘贴` };
+    }
+    return { value: text };
+  }
+  return { value: text };
 }
 
 // ─── Frozen style helper ──────────────────────────────────────────────────
@@ -256,6 +290,7 @@ export function GridView({
   fields,
   records,
   isLoading,
+  recordsError,
   isAdmin,
   filters,
   sorts,
@@ -431,6 +466,7 @@ export function GridView({
 
   // ── Batch selection state ────────────────────────────────────────────────
   const [batchEditOpen, setBatchEditOpen] = useState(false);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [findBarOpen, setFindBarOpen] = useState(false);
 
   // ── Collapsed groups state ──────────────────────────────────────────────
@@ -565,19 +601,23 @@ export function GridView({
 
   // ── Batch delete handler ──────────────────────────────────────────────
   const handleBatchDelete = useCallback(async () => {
-    if (!confirm(`确定删除 ${selectedIdsSet.size} 条记录？`)) return;
     const ids = [...selectedIdsSet];
-    setSelectedIdsSet(new Set());
+    setBatchDeleteOpen(false);
     const results = await Promise.allSettled(
-      ids.map((id) =>
-        fetch(`/api/data-tables/${tableId}/records/${id}`, {
+      ids.map(async (id) => {
+        const res = await fetch(`/api/data-tables/${tableId}/records/${id}`, {
           method: "DELETE",
-        })
-      )
+        });
+        if (!res.ok) {
+          throw new Error(`删除记录 ${id} 失败`);
+        }
+      })
     );
-    const failedCount = results.filter((r) => r.status === "rejected").length;
-    if (failedCount > 0) {
-      alert(`${failedCount} 条记录删除失败，请重试`);
+    // 失败的记录保持选中，便于重试
+    const failedIds = ids.filter((_, i) => results[i].status === "rejected");
+    setSelectedIdsSet(new Set(failedIds));
+    if (failedIds.length > 0) {
+      toast.error(`${failedIds.length} 条记录删除失败，请重试`);
     }
     onRefresh();
   }, [selectedIdsSet, tableId, onRefresh]);
@@ -1205,18 +1245,12 @@ export function GridView({
       const field = orderedVisibleFields[activeCell.colIndex];
       if (!field) return;
       // Validate paste
-      if (field.type === FieldType.NUMBER && isNaN(Number(text))) return;
-      if (
-        field.type === FieldType.SELECT &&
-        Array.isArray(field.options) &&
-        !field.options.includes(text)
-      )
+      const parsed = parsePastedCellValue(field, text);
+      if ("error" in parsed) {
+        toast.error(parsed.error);
         return;
-      handleCommit(
-        entry.record.id,
-        field.key,
-        field.type === FieldType.NUMBER ? Number(text) : text
-      );
+      }
+      handleCommit(entry.record.id, field.key, parsed.value);
     },
     onCopyRange: (range: CellRange) => {
       const minRow = Math.min(range.startRow, range.endRow);
@@ -1323,8 +1357,11 @@ export function GridView({
       const field = orderedVisibleFields[stableActiveCell.colIndex];
       if (!field) return;
       if (field.type === FieldType.DATE || field.type === FieldType.TEXT) {
-        const now = new Date().toISOString().slice(0, 10);
-        void handleCommitWithUndo(entry.record.id, field.key, now);
+        // 使用本地日期（UTC+8 下 toISOString 会得到昨天）
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        void handleCommitWithUndo(entry.record.id, field.key, localDate);
       }
     },
     onInsertRowBelow: () => {
@@ -1965,7 +2002,7 @@ export function GridView({
                   isActive && "outline outline-2 outline-primary outline-offset-[-2px] relative",
                   isInRange && !isActive && "bg-primary/20 outline outline-1 outline-offset-[-1px] outline-primary/40",
                   isFillTarget && "bg-primary/15",
-                  isLockedByOther && "bg-amber-50/60"
+                  isLockedByOther && "bg-amber-500/10"
                 )}
                 onClick={(e) => handleCellClick(flatRowIndex, fieldIndex, e)}
                 onDoubleClick={() => {
@@ -1984,7 +2021,7 @@ export function GridView({
                 onContextMenu={(e) => captureCell(e, record.id, field.key, flatRowIndex, fieldIndex)}
               >
                 {isLockedByOther && lockInfo ? (
-                  <div className="flex items-center gap-1 text-xs text-amber-700">
+                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
                     <div
                       className="size-4 rounded-full flex items-center justify-center text-white text-[10px] font-medium shrink-0"
                       style={{ backgroundColor: lockInfo.color }}
@@ -2060,6 +2097,8 @@ export function GridView({
                   className="text-red-600"
                   onClick={() => void handleDeleteWithUndo(record.id)}
                   disabled={deletingIds.has(record.id)}
+                  aria-label="删除此行"
+                  title="删除此行"
                 >
                   {deletingIds.has(record.id) ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -2102,7 +2141,7 @@ export function GridView({
         <div className="flex items-center gap-2">
           <BatchActionBar
             selectedCount={selectedIdsSet.size}
-            onBatchDelete={handleBatchDelete}
+            onBatchDelete={() => setBatchDeleteOpen(true)}
             onBatchEdit={() => setBatchEditOpen(true)}
             onClearSelection={() => setSelectedIdsSet(new Set())}
           />
@@ -2129,6 +2168,25 @@ export function GridView({
         fields={orderedVisibleFields}
         onApply={handleBatchEdit}
       />
+      <AlertDialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除选中的 {selectedIdsSet.size} 条记录吗？删除后无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleBatchDelete()}
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <CellContextMenu
         context={context}
         fields={orderedVisibleFields}
@@ -2148,13 +2206,23 @@ export function GridView({
           const field = orderedVisibleFields.find((f) => f.key === fieldKey);
           if (!field || READONLY_FIELD_TYPES.includes(field.type)) return;
           navigator.clipboard.readText().then((text) => {
-            if (text) onUpdateRecordField(recordId, fieldKey, text);
+            if (!text) return;
+            const parsed = parsePastedCellValue(field, text);
+            if ("error" in parsed) {
+              toast.error(parsed.error);
+              return;
+            }
+            void handleCommitWithUndo(recordId, fieldKey, parsed.value).catch(() => {
+              toast.error("粘贴失败，请重试");
+            });
           }).catch(() => toast.error("无法读取剪贴板"));
         }}
         onClearCell={(recordId, fieldKey) => {
           const field = orderedVisibleFields.find((f) => f.key === fieldKey);
           if (!field || READONLY_FIELD_TYPES.includes(field.type)) return;
-          onUpdateRecordField(recordId, fieldKey, "");
+          void handleCommitWithUndo(recordId, fieldKey, null).catch(() => {
+            toast.error("清空失败，请重试");
+          });
         }}
         onFillDown={(recordId, fieldKey) => {
           const field = orderedVisibleFields.find((f) => f.key === fieldKey);
@@ -2163,9 +2231,37 @@ export function GridView({
           if (!record) return;
           const value = record.data[fieldKey];
           const startIdx = records.findIndex((r) => r.id === recordId);
-          for (let i = startIdx + 1; i < records.length; i++) {
-            onUpdateRecordField(records[i].id, fieldKey, value);
-          }
+          const updates = records
+            .slice(startIdx + 1)
+            .map((r) => ({
+              recordId: r.id,
+              fieldKey,
+              value,
+              oldValue: r.data[fieldKey],
+            }));
+          if (updates.length === 0) return;
+          void undoManager
+            .execute({
+              type: "FILL_CELLS",
+              description: `向下填充${updates.length}个单元格`,
+              execute: async () => {
+                const results = await Promise.allSettled(
+                  updates.map((u) => handleCommit(u.recordId, u.fieldKey, u.value))
+                );
+                const failedCount = results.filter((r) => r.status === "rejected").length;
+                if (failedCount > 0) {
+                  throw new Error(`${failedCount} 条更新失败`);
+                }
+              },
+              undo: async () => {
+                await Promise.all(
+                  updates.map((u) => handleCommit(u.recordId, u.fieldKey, u.oldValue))
+                );
+              },
+            })
+            .catch((error) => {
+              toast.error(error instanceof Error ? error.message : "向下填充失败");
+            });
         }}
         onInsertRow={handleInsertRow}
         onDeleteRecord={(recordId) => void handleDeleteWithUndo(recordId)}
@@ -2347,6 +2443,17 @@ export function GridView({
                   rows={5}
                   columns={orderedVisibleFields.length}
                 />
+              </td>
+            </tr>
+          ) : recordsError ? (
+            <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+              <td colSpan={colCount} className="p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 text-center py-8">
+                <div className="flex flex-col items-center gap-2">
+                  <span className="text-sm text-muted-foreground">记录加载失败，请重试</span>
+                  <Button variant="outline" size="sm" onClick={onRefresh}>
+                    重试
+                  </Button>
+                </div>
               </td>
             </tr>
           ) : records.length === 0 ? (

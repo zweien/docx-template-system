@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import type { DataFieldItem, ImportPreview, ImportResult, DataTableDetail } from "@/types/data-table";
 import {
   CreateFieldDialog,
@@ -54,6 +55,22 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
     fieldCount: number;
     recordCount: number;
   } | null>(null);
+
+  // 拖拽上传 state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const processSelectedFile = useCallback((f: File) => {
+    if (!f.name.endsWith(".xlsx") && !f.name.endsWith(".json")) {
+      toast.error("仅支持 .xlsx 或 .json 格式文件");
+      return;
+    }
+    setFile(f);
+    setError("");
+    if (f.name.endsWith(".json")) {
+      setImportMode("normal"); // JSON 仅支持主表导入
+    }
+  }, []);
 
   // 关系明细导入 state
   const [selectedRelationField, setSelectedRelationField] = useState<string>("");
@@ -365,7 +382,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-medium">上传文件</h2>
-        <p className="text-zinc-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           支持 .xlsx 和 .json 格式，最大 5MB，最多 1000 行
         </p>
       </div>
@@ -394,50 +411,67 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
         </div>
       )}
 
-      <div className="border-2 border-dashed border-zinc-200 rounded-lg p-8 text-center">
-        <Input
-          type="file"
-          accept=".xlsx,.json"
-          onChange={(e) => {
-            const selectedFile = e.target.files?.[0];
-            if (selectedFile) {
-              setFile(selectedFile);
-              setError("");
-              if (selectedFile.name.endsWith(".json")) {
-                setImportMode("normal"); // JSON 仅支持主表导入
-              }
-            }
-          }}
-          className="hidden"
-          id="file-upload"
-        />
-        <label
-          htmlFor="file-upload"
-          className="cursor-pointer flex flex-col items-center"
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          setIsDragOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragOver(false);
+          const droppedFile = e.dataTransfer.files?.[0];
+          if (droppedFile) processSelectedFile(droppedFile);
+        }}
+        className={cn(
+          "flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed p-8 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isDragOver
+            ? "border-primary bg-primary/5"
+            : "border-border hover:border-muted-foreground/50"
+        )}
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-muted-foreground mb-4"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-zinc-400 mb-4"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" x2="12" y1="3" y2="15" />
-          </svg>
-          <span className="text-zinc-600">
-            {file ? file.name : "点击或拖拽上传文件"}
-          </span>
-        </label>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" x2="12" y1="3" y2="15" />
+        </svg>
+        <span className="text-sm text-foreground">
+          {file ? file.name : "点击或拖拽上传文件"}
+        </span>
       </div>
+      <Input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.json"
+        onChange={(e) => {
+          const selectedFile = e.target.files?.[0];
+          if (selectedFile) processSelectedFile(selectedFile);
+        }}
+        className="hidden"
+        id="file-upload"
+      />
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {jsonSummary && (
         <div className="border rounded-lg p-4 bg-muted text-sm space-y-1">
@@ -468,7 +502,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
         <div className="space-y-6">
           <div>
             <h2 className="text-lg font-medium">关系明细映射</h2>
-            <p className="text-zinc-500 text-sm mt-1">
+            <p className="text-muted-foreground text-sm mt-1">
               选择关系字段，将 Excel 列映射到源表唯一键、目标表唯一键和边属性
             </p>
           </div>
@@ -500,7 +534,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
                   return (
                     <div key={bk} className="flex items-center gap-4">
                       <div className="w-1/3 text-sm">{field?.label ?? bk}</div>
-                      <div className="text-zinc-400">→</div>
+                      <div className="text-text-dim">→</div>
                       <Select
                         value={sourceMapping[bk] ?? ""}
                         onValueChange={(v) =>
@@ -533,7 +567,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
                       <div className="w-1/3 text-sm">
                         {f.label} ({f.key})
                       </div>
-                      <div className="text-zinc-400">→</div>
+                      <div className="text-text-dim">→</div>
                       <Select
                         value={targetMapping[f.key] ?? ""}
                         onValueChange={(v) =>
@@ -567,7 +601,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
                     {attrFields.map((f) => (
                       <div key={f.key} className="flex items-center gap-4">
                         <div className="w-1/3 text-sm">{f.label}</div>
-                        <div className="text-zinc-400">→</div>
+                        <div className="text-text-dim">→</div>
                         <Select
                           value={attributeMapping[f.key] ?? ""}
                           onValueChange={(v) =>
@@ -594,11 +628,11 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
             </>
           )}
 
-          <div className="text-sm text-zinc-500">
+          <div className="text-sm text-muted-foreground">
             预览：共 {preview.totalRows} 行数据
           </div>
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div className="flex justify-between">
             <Button variant="outline" onClick={() => setStep("upload")}>
@@ -620,7 +654,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
       <div className="space-y-6">
         <div>
           <h2 className="text-lg font-medium">字段映射</h2>
-          <p className="text-zinc-500 text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             将 Excel 列映射到数据表字段，也可以新建字段
           </p>
         </div>
@@ -629,7 +663,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
           {preview.columns.map((col) => (
             <div key={col} className="flex items-center p-3 gap-4">
               <div className="w-1/3 font-medium">{col}</div>
-              <div className="text-zinc-400">→</div>
+              <div className="text-text-dim">→</div>
               <div className="flex-1">
                 <Select
                   value={mapping[col] ?? ""}
@@ -656,11 +690,11 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
           ))}
         </div>
 
-        <div className="text-sm text-zinc-500">
+        <div className="text-sm text-muted-foreground">
           预览：共 {preview.totalRows} 行数据
         </div>
 
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex justify-between">
           <Button variant="outline" onClick={() => setStep("upload")}>
@@ -676,7 +710,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-medium">导入选项</h2>
-        <p className="text-zinc-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           配置重复数据处理方式
         </p>
       </div>
@@ -697,7 +731,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             根据此字段判断是否为重复记录
           </p>
         </div>
@@ -725,7 +759,7 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex justify-between">
         <Button variant="outline" onClick={() => setStep(isJsonFile ? "upload" : "mapping")}>
@@ -745,43 +779,43 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
       <div className="space-y-6">
         <div>
           <h2 className="text-lg font-medium">导入完成</h2>
-          <p className="text-zinc-500 text-sm mt-1">数据已成功导入</p>
+          <p className="text-muted-foreground text-sm mt-1">数据已成功导入</p>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
-          <div className="bg-green-50 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-green-600">
+          <div className="bg-success/10 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-success">
               {result.created}
             </div>
-            <div className="text-sm text-green-600">新增</div>
+            <div className="text-sm text-success">新增</div>
           </div>
-          <div className="bg-blue-50 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-blue-600">
+          <div className="bg-info/10 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-info">
               {result.updated}
             </div>
-            <div className="text-sm text-blue-600">更新</div>
+            <div className="text-sm text-info">更新</div>
           </div>
           <div className="bg-muted rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-foreground">
               {result.skipped}
             </div>
-            <div className="text-sm text-zinc-600">跳过</div>
+            <div className="text-sm text-muted-foreground">跳过</div>
           </div>
         </div>
 
         {result.errors.length > 0 && (
           <div className="border rounded-lg p-4">
-            <h3 className="font-medium text-red-600 mb-2">
+            <h3 className="font-medium text-destructive mb-2">
               错误 ({result.errors.length})
             </h3>
-            <ul className="text-sm text-zinc-600 space-y-1 max-h-40 overflow-auto">
+            <ul className="text-sm text-muted-foreground space-y-1 max-h-40 overflow-auto">
               {result.errors.slice(0, 10).map((err, i) => (
                 <li key={i}>
                   行 {err.row}: {err.message}
                 </li>
               ))}
               {result.errors.length > 10 && (
-                <li className="text-zinc-400">
+                <li className="text-text-dim">
                   ...还有 {result.errors.length - 10} 条错误
                 </li>
               )}
@@ -820,16 +854,16 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
               <div
                 key={label}
                 className={`flex items-center ${
-                  i <= stepIndex ? "text-zinc-900" : "text-zinc-400"
+                  i <= stepIndex ? "text-foreground" : "text-text-dim"
                 }`}
               >
                 <div
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
                     i < stepIndex
-                      ? "bg-green-500 text-white"
+                      ? "bg-primary text-primary-foreground"
                       : i === stepIndex
-                        ? "bg-zinc-900 text-white"
-                        : "bg-zinc-200"
+                        ? "bg-foreground text-background"
+                        : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {i < stepIndex ? "✓" : i + 1}
@@ -839,9 +873,9 @@ export function ImportWizard({ tableId, fields, table }: ImportWizardProps) {
             );
           })}
         </div>
-        <div className="h-1 bg-zinc-100 rounded-full overflow-hidden">
+        <div className="h-1 bg-muted rounded-full overflow-hidden">
           <div
-            className="h-full bg-zinc-900 transition-all"
+            className="h-full bg-primary transition-all"
             style={{
               width: `${
                 (((

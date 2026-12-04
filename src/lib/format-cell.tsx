@@ -206,7 +206,7 @@ export function formatCellValue(
           </svg>
         </div>
       ) : (
-        <div className="w-4 h-4 rounded border-2 bg-white border-zinc-300" />
+        <div className="w-4 h-4 rounded border-2 bg-background border-muted-foreground/60" />
       );
     case FieldType.AUTO_NUMBER:
       return <span className="text-muted-foreground font-mono">{String(value)}</span>;

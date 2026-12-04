@@ -4,6 +4,16 @@ import { useState, useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { Bot } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +40,34 @@ export function TableDetailContent({ tableId, table, isAdmin }: TableDetailConte
   const [detailMode, setDetailMode] = useState<"view" | "edit">("view");
   const [recordRefreshSignal, setRecordRefreshSignal] = useState(0);
   const [recordIds, setRecordIds] = useState<string[]>([]);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [isDeletingRecord, setIsDeletingRecord] = useState(false);
+
+  const handleDeleteRecord = useCallback(async () => {
+    if (!pendingDeleteId) return;
+    setIsDeletingRecord(true);
+    try {
+      const response = await fetch(
+        `/api/data-tables/${tableId}/records/${pendingDeleteId}`,
+        { method: "DELETE" }
+      );
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      setDetailOpen(false);
+      setDetailRecordId(null);
+      setDetailMode("view");
+      setRecordRefreshSignal((current) => current + 1);
+      toast.success("记录已删除");
+    } catch {
+      toast.error("删除失败，请重试");
+    } finally {
+      setIsDeletingRecord(false);
+      setDeleteDialogOpen(false);
+      setPendingDeleteId(null);
+    }
+  }, [pendingDeleteId, tableId]);
 
   // Auto-open record detail from search params
   useEffect(() => {
@@ -84,6 +122,7 @@ export function TableDetailContent({ tableId, table, isAdmin }: TableDetailConte
       ]} />
 
       <PageHeader
+        className="flex-wrap gap-y-3"
         title={`${table.icon ? `${table.icon} ` : ""}${table.name}`}
         description={table.description || undefined}
         actions={
@@ -218,6 +257,10 @@ export function TableDetailContent({ tableId, table, isAdmin }: TableDetailConte
         tableId={tableId}
         fields={table.fields}
         isAdmin={isAdmin}
+        onDelete={(recordId) => {
+          setPendingDeleteId(recordId);
+          setDeleteDialogOpen(true);
+        }}
         recordIds={recordIds}
         initialMode={detailMode}
         onNavigate={(id) => {
@@ -228,6 +271,33 @@ export function TableDetailContent({ tableId, table, isAdmin }: TableDetailConte
           setRecordRefreshSignal((current) => current + 1);
         }}
       />
+
+      <AlertDialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+          if (!open) setPendingDeleteId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除这条记录吗？删除后无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeletingRecord}
+              onClick={() => void handleDeleteRecord()}
+            >
+              {isDeletingRecord ? "删除中..." : "删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Sheet open={aiOpen} onOpenChange={handleAiClose}>
         <SheetContent side="right" className="sm:max-w-lg w-full p-0" showCloseButton={false}>

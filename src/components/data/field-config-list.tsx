@@ -273,7 +273,7 @@ export function FieldConfigList({
       <div className="rounded-md border p-4">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-medium">业务唯一键</h3>
-          <span className="text-xs text-zinc-400">
+          <span className="text-xs text-text-dim">
             用于导入时匹配已有记录（最多 5 个字段）
           </span>
         </div>
@@ -297,17 +297,17 @@ export function FieldConfigList({
                   }
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs border transition-colors ${
                     isSelected
-                      ? "bg-zinc-900 text-white border-zinc-900"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : "bg-card text-muted-foreground border-border hover:border-border-hover"
                   }`}
                 >
                   {f.label}
-                  <span className="opacity-60 font-mono">({f.key})</span>
+                  <span className="font-mono">({f.key})</span>
                 </button>
               );
             })}
           {businessKeys.length === 0 && (
-            <span className="text-xs text-zinc-400 py-1">
+            <span className="text-xs text-text-dim py-1">
               未选择 — 导入时需手动指定唯一字段
             </span>
           )}
@@ -315,7 +315,7 @@ export function FieldConfigList({
       </div>
 
       {fields.length === 0 ? (
-        <div className="text-center py-8 text-zinc-500">
+        <div className="text-center py-8 text-muted-foreground">
           暂无字段，点击「添加字段」开始配置
         </div>
       ) : (
@@ -348,7 +348,7 @@ export function FieldConfigList({
                     {field.required ? (
                       <Badge variant="destructive">必填</Badge>
                     ) : (
-                      <span className="text-zinc-400">可选</span>
+                      <span className="text-text-dim">可选</span>
                     )}
                   </TableCell>
                   <TableCell className="max-w-[200px]">
@@ -368,11 +368,11 @@ export function FieldConfigList({
                           );
                         })}
                         {parseSelectOptions(field.options).length > 4 && (
-                          <span className="text-xs text-zinc-400">+{parseSelectOptions(field.options).length - 4}</span>
+                          <span className="text-xs text-text-dim">+{parseSelectOptions(field.options).length - 4}</span>
                         )}
                       </div>
                     ) : field.type === FieldType.RELATION_SUBTABLE ? (
-                      <div className="space-y-1 text-sm text-zinc-500">
+                      <div className="space-y-1 text-sm text-muted-foreground">
                         <div>
                           关联目标:
                           {availableTables.find((t) => t.id === field.relationTo)?.name ??
@@ -388,11 +388,11 @@ export function FieldConfigList({
                         <div>边属性: {field.relationSchema?.fields?.length ?? 0}</div>
                       </div>
                     ) : field.type === FieldType.RELATION ? (
-                      <span className="text-sm text-zinc-500">
+                      <span className="text-sm text-muted-foreground">
                         关联表 / 显示: {field.displayField}
                       </span>
                     ) : (
-                      <span className="text-zinc-400">-</span>
+                      <span className="text-text-dim">-</span>
                     )}
                   </TableCell>
                   <TableCell>

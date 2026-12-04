@@ -23,7 +23,7 @@ export default async function ImportPage({ params }: PageProps) {
       notFound();
     }
     return (
-      <div className="p-4 text-red-500">
+      <div className="p-4 text-destructive">
         加载失败: {result.error.message}
       </div>
     );

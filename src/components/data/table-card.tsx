@@ -113,7 +113,7 @@ export function TableCard({ table, onDelete, isAdmin }: TableCardProps) {
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground">
+                        <Button variant="ghost" size="sm" aria-label={`${table.name} 的更多操作`} className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground">
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
                             width="16"

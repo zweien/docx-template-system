@@ -25,6 +25,7 @@ export interface UseTableDataReturn {
   records: DataRecordItem[];
   totalCount: number;
   isLoading: boolean;
+  recordsError: boolean;
   search: string;
   searchInput: string;
   setSearchInput: (v: string) => void;
@@ -102,6 +103,7 @@ export function useTableData({
 
   const [recordsData, setRecordsData] = useState<PaginatedRecords | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [recordsError, setRecordsError] = useState(false);
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [searchInputState, setSearchInputState] = useState(
     searchParams.get("search") ?? ""
@@ -460,50 +462,60 @@ export function useTableData({
       );
       const result = (await response.json()) as PaginatedRecords;
 
-      if (response.ok && fetchId === latestFetchIdRef.current) {
-        // 后端默认 pageSize=10000。若 total 更大，补充分页拉取剩余记录，避免前端数据截断。
-        if ((result.total ?? 0) > (result.records?.length ?? 0)) {
-          const batchSize = 2000;
-          const totalPages = Math.max(1, Math.ceil((result.total ?? 0) / batchSize));
-          const allRecords: DataRecordItem[] = [];
-          const seenIds = new Set<string>();
+      if (fetchId !== latestFetchIdRef.current) {
+        return;
+      }
+      if (!response.ok) {
+        setRecordsError(true);
+        return;
+      }
+      setRecordsError(false);
 
-          for (let page = 1; page <= totalPages; page++) {
-            if (fetchId !== latestFetchIdRef.current) {
-              return;
-            }
-            const pageParams = new URLSearchParams(queryString);
-            pageParams.set("page", String(page));
-            pageParams.set("pageSize", String(batchSize));
+      // 后端默认 pageSize=10000。若 total 更大，补充分页拉取剩余记录，避免前端数据截断。
+      if ((result.total ?? 0) > (result.records?.length ?? 0)) {
+        const batchSize = 2000;
+        const totalPages = Math.max(1, Math.ceil((result.total ?? 0) / batchSize));
+        const allRecords: DataRecordItem[] = [];
+        const seenIds = new Set<string>();
 
-            const pageResponse = await fetch(
-              `/api/data-tables/${tableId}/records?${pageParams.toString()}`
-            );
-            if (!pageResponse.ok) {
-              break;
-            }
-            const pageResult = (await pageResponse.json()) as PaginatedRecords;
-            for (const record of pageResult.records ?? []) {
-              if (seenIds.has(record.id)) continue;
-              seenIds.add(record.id);
-              allRecords.push(record);
-            }
+        for (let page = 1; page <= totalPages; page++) {
+          if (fetchId !== latestFetchIdRef.current) {
+            return;
           }
+          const pageParams = new URLSearchParams(queryString);
+          pageParams.set("page", String(page));
+          pageParams.set("pageSize", String(batchSize));
 
-          setRecordsData({
-            ...result,
-            records: allRecords,
-            total: result.total ?? allRecords.length,
-            page: 1,
-            pageSize: allRecords.length,
-            totalPages: 1,
-          });
-        } else {
-          setRecordsData(result);
+          const pageResponse = await fetch(
+            `/api/data-tables/${tableId}/records?${pageParams.toString()}`
+          );
+          if (!pageResponse.ok) {
+            break;
+          }
+          const pageResult = (await pageResponse.json()) as PaginatedRecords;
+          for (const record of pageResult.records ?? []) {
+            if (seenIds.has(record.id)) continue;
+            seenIds.add(record.id);
+            allRecords.push(record);
+          }
         }
+
+        setRecordsData({
+          ...result,
+          records: allRecords,
+          total: result.total ?? allRecords.length,
+          page: 1,
+          pageSize: allRecords.length,
+          totalPages: 1,
+        });
+      } else {
+        setRecordsData(result);
       }
     } catch (error) {
       console.error("获取记录失败:", error);
+      if (fetchId === latestFetchIdRef.current) {
+        setRecordsError(true);
+      }
     } finally {
       if (fetchId === latestFetchIdRef.current) {
         setIsLoading(false);
@@ -629,6 +641,7 @@ export function useTableData({
     records: recordsData?.records ?? [],
     totalCount: recordsData?.total ?? 0,
     isLoading,
+    recordsError,
     search,
     searchInput: searchInputState,
     setSearchInput,

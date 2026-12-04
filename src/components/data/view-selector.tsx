@@ -129,17 +129,17 @@ export function ViewSelector({
         </span>
         <ChevronDown className="h-3 w-3 shrink-0 ml-auto" />
       </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className="w-56 border-[rgb(255_255_255_/_0.08)] bg-[#191a1b] p-1 text-[#d0d6e0]">
+      <PopoverContent align="start" side="bottom" className="w-56 border-border bg-popover p-1 text-text-secondary">
         {loading ? (
-          <div className="px-2 py-3 text-center text-sm text-[#8a8f98]">
+          <div className="px-2 py-3 text-center text-sm text-muted-foreground">
             加载中...
           </div>
         ) : (
           <>
             {/* Clear view */}
             <button
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[rgb(255_255_255_/_0.04)] ${
-                currentViewId === null ? "bg-[rgb(113_112_255_/_0.14)] font-[510] text-[#f7f8f8]" : "text-[#d0d6e0]"
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted ${
+                currentViewId === null ? "bg-[rgb(113_112_255_/_0.14)] font-[510] text-foreground" : "text-text-secondary"
               }`}
               onClick={() => handleSelectView(null)}
             >
@@ -153,27 +153,27 @@ export function ViewSelector({
             {views.map((view) => (
               <div
                 key={view.id}
-                className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[rgb(255_255_255_/_0.04)] ${
-                  view.id === currentViewId ? "bg-[rgb(113_112_255_/_0.14)] font-[510] text-[#f7f8f8]" : "text-[#d0d6e0]"
+                className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted ${
+                  view.id === currentViewId ? "bg-[rgb(113_112_255_/_0.14)] font-[510] text-foreground" : "text-text-secondary"
                 }`}
                 onClick={() => handleSelectView(view.id)}
               >
-                <Bookmark className="h-3.5 w-3.5 shrink-0 text-[#8a8f98]" />
+                <Bookmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="flex-1 truncate">{view.name}</span>
                 <span className="flex gap-0.5 shrink-0">
                   {view.filters.length > 0 && (
-                    <Filter className="h-3 w-3 text-[#8a8f98]" />
+                    <Filter className="h-3 w-3 text-muted-foreground" />
                   )}
                   {view.sortBy.length > 0 && (
                     view.sortBy[0].order === "asc" ? (
-                      <ArrowUp className="h-3 w-3 text-[#8a8f98]" />
+                      <ArrowUp className="h-3 w-3 text-muted-foreground" />
                     ) : (
-                      <ArrowDown className="h-3 w-3 text-[#8a8f98]" />
+                      <ArrowDown className="h-3 w-3 text-muted-foreground" />
                     )
                   )}
                   {view.id === currentViewId && (
                     <button
-                      className="shrink-0 rounded p-0.5 text-[#8a8f98] hover:text-[#7170ff]"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-primary-500"
                       onClick={handleSaveCurrentView}
                       title="保存当前配置到视图"
                     >
@@ -182,7 +182,7 @@ export function ViewSelector({
                   )}
                 </span>
                 <button
-                  className="shrink-0 rounded p-0.5 text-[#8a8f98] hover:text-[#ffc5c5]"
+                  className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive"
                   onClick={(e) => handleDeleteView(e, view.id, view.name)}
                   title="删除视图"
                 >
@@ -195,7 +195,7 @@ export function ViewSelector({
 
             {/* Save new view */}
             <button
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-[#7170ff] transition-colors hover:bg-[rgb(255_255_255_/_0.04)]"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-primary-500 transition-colors hover:bg-muted"
               onClick={handleSaveNew}
             >
               <span className="w-4 text-center font-medium">+</span>

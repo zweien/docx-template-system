@@ -4,6 +4,7 @@ import { useMemo, useState, useCallback, useEffect } from "react";
 import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
 import { toast } from "sonner";
 import type { DataFieldItem, DataRecordItem, DataViewItem } from "@/types/data-table";
+import { parseSelectOptions } from "@/types/data-table";
 import { FieldType } from "@/generated/prisma/enums";
 import { KanbanColumn } from "./kanban-column";
 
@@ -72,8 +73,9 @@ export function KanbanView({
   const groupedRecords = useMemo(() => {
     if (!groupField) return new Map<string, DataRecordItem[]>();
     const groups = new Map<string, DataRecordItem[]>();
-    for (const option of (groupField.options as string[]) ?? []) {
-      groups.set(option, []);
+    // 列以选项 label 命名，记录里存的就是 label（兼容旧 string[] 与新 { label, color }[] 格式）
+    for (const option of parseSelectOptions(groupField.options)) {
+      groups.set(option.label, []);
     }
     groups.set("无值", []);
 

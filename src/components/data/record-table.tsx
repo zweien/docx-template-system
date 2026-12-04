@@ -92,6 +92,7 @@ export function RecordTable({
     records,
     totalCount,
     isLoading,
+    recordsError,
     search,
     searchInput,
     setSearchInput,
@@ -418,6 +419,7 @@ export function RecordTable({
             fields={fields}
             records={records}
             isLoading={isLoading}
+            recordsError={recordsError}
             isAdmin={isAdmin}
             filters={currentConfig.filters}
             sorts={currentConfig.sortBy}

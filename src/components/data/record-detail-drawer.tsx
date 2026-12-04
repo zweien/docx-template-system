@@ -233,6 +233,18 @@ export function RecordDetailDrawer(props: RecordDetailDrawerProps) {
     if (!open || !recordIds || !onNavigate) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // 编辑模式下不切换记录；输入框/文本域中移动光标也不切换
+      if (mode === "edit") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         handleNavigate(-1);
@@ -244,7 +256,7 @@ export function RecordDetailDrawer(props: RecordDetailDrawerProps) {
 
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [open, recordIds, onNavigate, handleNavigate]);
+  }, [open, recordIds, onNavigate, handleNavigate, mode]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -328,7 +340,7 @@ export function RecordDetailDrawer(props: RecordDetailDrawerProps) {
               </TabsList>
 
               <TabsContent value="fields" className="space-y-6 px-4 pb-4 pt-4">
-                {isAdmin && (
+                {isAdmin && onDelete && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
@@ -433,7 +445,7 @@ export function RecordDetailDrawer(props: RecordDetailDrawerProps) {
                       {historyEntries.map((entry) => (
                         <div key={entry.id} className="flex gap-3 text-sm">
                           <div className="flex flex-col items-center">
-                            <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#7170ff]" />
+                            <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-500" />
                             <div className="w-px flex-1 bg-border" />
                           </div>
                           <div className="flex-1 pb-4">
@@ -443,11 +455,11 @@ export function RecordDetailDrawer(props: RecordDetailDrawerProps) {
                             <div className="mt-1 text-foreground">
                               <span className="font-[510] text-foreground">{entry.fieldLabel}</span>
                               {" : "}
-                              <span className="text-red-300/80 line-through">
+                              <span className="text-destructive/80 line-through">
                                 {formatChangeValue(entry.oldValue)}
                               </span>
                               {" → "}
-                              <span className="text-emerald-400">
+                              <span className="text-success">
                                 {formatChangeValue(entry.newValue)}
                               </span>
                             </div>

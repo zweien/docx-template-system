@@ -68,6 +68,7 @@ export function useInlineEdit({
       setIsCommitting(true);
       try {
         await onCommitRef.current(currentCell.recordId, currentCell.fieldKey, value);
+        await releaseCellLock?.(currentCell.recordId, currentCell.fieldKey);
         setEditingCell((prev) =>
           prev?.recordId === currentCell.recordId && prev?.fieldKey === currentCell.fieldKey
             ? null
@@ -75,8 +76,9 @@ export function useInlineEdit({
         );
       } catch (error) {
         console.error("内联编辑保存失败:", error);
+        // 保存失败时保持编辑状态，保留用户输入，锁也不释放
+        toast.error("保存失败，修改未保存，请重试");
       } finally {
-        await releaseCellLock?.(currentCell.recordId, currentCell.fieldKey);
         isCommittingRef.current = false;
         setIsCommitting(false);
       }

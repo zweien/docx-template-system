@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 
 from report_engine.blocks import BlockRegistry, DEFAULT_STYLE_MAP, create_default_registry
 

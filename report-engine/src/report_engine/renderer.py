@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 
 from report_engine.blocks import create_default_registry
 from report_engine.compat import normalize_payload
